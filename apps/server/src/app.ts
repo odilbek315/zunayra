@@ -17,6 +17,10 @@ import { createDlRouter } from './modules/distribution-lists/dl.routes.js';
 import { createDomainsRouter } from './modules/domains/domains.routes.js';
 import { createMailboxesRouter } from './modules/mailboxes/mailboxes.routes.js';
 import { createOrgRouter } from './modules/organizations/org.routes.js';
+import { createMonitoringRouter } from './modules/monitoring/monitoring.routes.js';
+import { defaultTlsProbe, type TlsProbe } from './modules/monitoring/tls.js';
+import { createSecurityRouter } from './modules/security/security.routes.js';
+import { createStatisticsRouter } from './modules/statistics/statistics.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 
 export interface AppDeps {
@@ -25,7 +29,7 @@ export interface AppDeps {
   prisma?: PrismaClient;
   mailcow?: MailcowService;
   dns?: DnsResolver;
-  tlsProbe?: unknown;
+  tlsProbe?: TlsProbe;
   now?: () => Date;
   rateLimits?: { globalEnabled?: boolean; loginMax?: number };
 }
@@ -96,7 +100,9 @@ export function createApp(deps: AppDeps): express.Express {
 
   // routers are mounted here by later tasks
   if (deps.prisma) {
-    const d = { ...deps, prisma: deps.prisma, dns: deps.dns ?? createResolver(config.dnsServers) };
+    const d = { ...deps, prisma: deps.prisma, dns: deps.dns ?? createResolver(config.dnsServers),
+      tlsProbe: deps.tlsProbe ?? defaultTlsProbe,
+    };
     app.use('/api/auth', createAuthRouter(d));
     app.use('/api/organizations', createOrgRouter(d));
     app.use('/api/users', createUsersRouter(d));
@@ -105,6 +111,9 @@ export function createApp(deps: AppDeps): express.Express {
     app.use('/api/mailboxes', createMailboxesRouter(d));
     app.use('/api/aliases', createAliasesRouter(d));
     app.use('/api/distribution-lists', createDlRouter(d));
+    app.use('/api/monitoring', createMonitoringRouter(d));
+    app.use('/api/statistics', createStatisticsRouter(d));
+    app.use('/api/security', createSecurityRouter(d));
   }
 
   app.use(notFoundHandler);
