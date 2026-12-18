@@ -33,7 +33,8 @@ export function createMonitoringRouter(deps: AppDeps & { prisma: PrismaClient })
           version = null;
         }
       }
-      res.json({ api: 'ok', database, mailcow: { state: mcState(), version } });
+      const status = mailcow?.status() ?? { state: 'unknown', lastSuccessAt: null, lastError: null, consecutiveFailures: 0 };
+      res.json({ api: 'ok', database, mailcow: { ...status, version } });
     }),
   );
 

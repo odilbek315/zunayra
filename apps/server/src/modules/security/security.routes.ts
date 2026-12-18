@@ -31,7 +31,8 @@ const iso = (v: unknown): string => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : '';
 };
-const ipIn = (m: string) => /\b(?:rip|ip)=(\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]+)/i.exec(m)?.[1];
+const ipIn = (m: string) =>
+  /\b(?:rip|ip)=(\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]+)/i.exec(m)?.[1] ?? /\[(\d{1,3}(?:\.\d{1,3}){3})\]/.exec(m)?.[1];
 const ev = (time: string, type: EventType, source: string, message: string): SecEvent => ({
   time,
   type,
@@ -41,15 +42,14 @@ const ev = (time: string, type: EventType, source: string, message: string): Sec
 
 const COLLECTORS: Record<EventType, (mc: MailcowService, n: number) => Promise<SecEvent[]>> = {
   'auth-failures': async (mc, n) => {
-    const [d, s] = await Promise.allSettled([mc.getLogs('dovecot', n), mc.getLogs('sasl', n)]);
-    if (d.status === 'rejected' && s.status === 'rejected') throw d.reason;
-    const rows = [
-      ...(d.status === 'fulfilled' ? d.value.map((r) => ({ r, src: 'dovecot' })) : []),
-      ...(s.status === 'fulfilled' ? s.value.map((r) => ({ r, src: 'sasl' })) : []),
+    const [d, p] = await Promise.allSettled([mc.getLogs('dovecot', n), mc.getLogs('postfix', n)]);
+    if (d.status === 'rejected' && p.status === 'rejected') throw d.reason;
+    const dovecot = d.status === 'fulfilled' ? d.value.filter((r) => /auth(?:entication)? failed/i.test(str(r.message))) : [];
+    const postfix = p.status === 'fulfilled' ? p.value.filter((r) => /SASL (?:LOGIN|PLAIN) authentication failed/i.test(str(r.message))) : [];
+    return [
+      ...dovecot.map((r) => ev(iso(r.time), 'auth-failures', ipIn(str(r.message)) ?? 'dovecot', str(r.message))),
+      ...postfix.map((r) => ev(iso(r.time), 'auth-failures', ipIn(str(r.message)) ?? 'postfix', str(r.message))),
     ];
-    return rows
-      .filter(({ r }) => /auth(?:entication)? failed/i.test(str(r.message)))
-      .map(({ r, src }) => ev(iso(r.time), 'auth-failures', ipIn(str(r.message)) ?? src, str(r.message)));
   },
   bans: async (mc, n) =>
     (await mc.getLogs('netfilter', n))

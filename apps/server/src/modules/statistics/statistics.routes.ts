@@ -6,7 +6,7 @@ import { asyncHandler, validate } from '../../lib/http.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requirePermission } from '../authz/permissions.js';
 import { domainScope } from '../authz/scope.js';
-import { countFailedDeliveries, fetchTraffic, scopedDomainNames } from './statistics.service.js';
+import { fetchFailedDeliveries, fetchTraffic, scopedDomainNames } from './statistics.service.js';
 
 const trafficQuery = z.object({ hours: z.coerce.number().int().min(1).max(168).default(24) });
 
@@ -33,18 +33,25 @@ export function createStatisticsRouter(deps: AppDeps & { prisma: PrismaClient })
       let mailcowStatus: 'ok' | 'unavailable' = 'ok';
       let traffic24h: unknown = null;
       let failedDeliveries: number | null = null;
+      let complete = true;
       let queue: { total: number; deferred: number } | null = null;
       if (!mailcow) {
         mailcowStatus = 'unavailable';
       } else {
         const [t, f, q] = await Promise.allSettled([
           fetchTraffic(mailcow, domains, now(), 24),
-          mailcow.getLogs('postfix', 1000),
+          fetchFailedDeliveries(mailcow, domains, now(), 24),
           user.role === 'SUPER_ADMIN' ? mailcow.getMailQueue() : Promise.resolve(null),
         ]);
-        if (t.status === 'fulfilled') traffic24h = t.value.totals;
+        if (t.status === 'fulfilled') {
+          traffic24h = t.value.totals;
+          complete &&= t.value.complete;
+        }
         else mailcowStatus = 'unavailable';
-        if (f.status === 'fulfilled') failedDeliveries = countFailedDeliveries(f.value, domains);
+        if (f.status === 'fulfilled') {
+          failedDeliveries = f.value.count;
+          complete &&= f.value.complete;
+        }
         else mailcowStatus = 'unavailable';
         if (q.status === 'fulfilled' && q.value) {
           queue = { total: q.value.length, deferred: q.value.filter((m) => m.queue_name === 'deferred').length };
@@ -60,6 +67,7 @@ export function createStatisticsRouter(deps: AppDeps & { prisma: PrismaClient })
         traffic24h,
         failedDeliveries,
         mailcowStatus,
+        complete,
       });
     }),
   );
@@ -70,7 +78,7 @@ export function createStatisticsRouter(deps: AppDeps & { prisma: PrismaClient })
     asyncHandler(async (req, res) => {
       const { hours } = req.valid.query as z.infer<typeof trafficQuery>;
       const domains = await scopedDomainNames(prisma, await domainScope(prisma, req.user!));
-      if (!mailcow) return void res.json({ traffic: null, mailcowStatus: 'unavailable' });
+      if (!mailcow) return void res.json({ totals: null, series: null, mailcowStatus: 'unavailable' });
       try {
         res.json({ ...(await fetchTraffic(mailcow, domains, now(), hours)), mailcowStatus: 'ok' });
       } catch {

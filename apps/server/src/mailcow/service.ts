@@ -187,6 +187,13 @@ export class MailcowService {
     return this.client.getList<Raw>(`get/logs/${type}/${n}`);
   }
 
+  /** Entries `from`..`to` (1 = newest, inclusive): the documented `from-to` form. */
+  getLogsRange(type: McLogType, from: number, to: number): Promise<Raw[]> {
+    const a = Math.max(1, Math.floor(from));
+    const b = Math.max(a, Math.floor(to));
+    return this.client.getList<Raw>(`get/logs/${type}/${a}-${b}`);
+  }
+
   getRspamdStats(): Promise<Raw> {
     return this.object('get/logs/rspamd-stats');
   }

@@ -37,7 +37,11 @@ describe('GET /api/monitoring/health', () => {
   it('reports api, database, mailcow version', async () => {
     const { app, sa } = await setup();
     const r = await request(app).get('/api/monitoring/health').set(auth(sa));
-    expect(r.body).toEqual({ api: 'ok', database: 'ok', mailcow: { state: 'connected', version: '2026-12a' } });
+    expect(r.body).toEqual({
+      api: 'ok',
+      database: 'ok',
+      mailcow: { state: 'connected', lastSuccessAt: null, lastError: null, consecutiveFailures: 0, version: '2026-12a' },
+    });
   });
   it('database down does not throw', async () => {
     const { sa } = await setup();

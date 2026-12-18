@@ -31,6 +31,7 @@ export function fakeMailcow(o: FakeOpts = {}): MailcowService {
     getVersion: () => guard('2026-12a'),
     getHost: () => guard({ cpu: { cores: 4, usage: 7.5 }, memory: { total: 8589934592, usage: 41.2 }, uptime: 864000 }),
     getLogs: (type: string) => guard(o.logs?.[type] ?? []),
+    getLogsRange: (type: string, from: number, to: number) => guard((o.logs?.[type] ?? []).slice(from - 1, to)),
     getMailQueue: () => guard(o.mailq ?? []),
     getFail2ban: () => guard(o.fail2ban ?? {}),
   } as unknown as MailcowService;

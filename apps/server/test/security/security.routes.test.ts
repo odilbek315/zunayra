@@ -15,7 +15,6 @@ const logs = {
     { time: String(T + 5), program: 'dovecot', priority: 'info', message: 'imap-login: Disconnected (auth failed, 3 attempts): user=<a@a.uz>, rip=203.0.113.7 password=hunter2' },
     { time: String(T + 4), program: 'dovecot', priority: 'info', message: 'imap-login: Login: user=<a@a.uz>' },
   ],
-  sasl: [{ service: 'smtp', username: 'a@a.uz', real_rip: '1.1.1.1', datetime: 'x' }],
   netfilter: [
     { time: T + 3, priority: 'crit', message: 'Banning 192.0.2.99/32 for 60 minutes' },
     { time: T + 2, priority: 'info', message: 'Whitelist was changed' },
@@ -27,6 +26,7 @@ const logs = {
   postfix: [
     { time: String(T + 6), program: 'postfix/smtp', message: 'Q: to=<a@a.uz>, status=deferred (timeout) sasl_password=abc' },
     { time: String(T + 7), program: 'postfix/smtp', message: 'Q: to=<a@a.uz>, status=sent' },
+    { time: String(T + 9), program: 'postfix/smtpd', message: 'warning: unknown[198.51.100.5]: SASL LOGIN authentication failed: UGFzc3dvcmQ6' },
   ],
   ratelimited: [{ time: T + 8, rcpt: 'x@y.z', from: 'a@a.uz', ip: '192.0.2.10', message: 'rate limited', rl_name: 'mailbox', rl_info: '100 / 1 h' }],
 };
@@ -58,7 +58,7 @@ describe('GET /api/security/events', () => {
     const { app, sa } = await setup();
     const r = await request(app).get(`/api/security/events?type=${type}`).set(auth(sa));
     expect(r.status).toBe(200);
-    expect(r.body.events).toHaveLength(1);
+    expect(r.body.events).toHaveLength(type === 'auth-failures' ? 2 : 1);
     expect(r.body.events[0].type).toBe(type);
   });
   it('sanitizes messages, extracts source ip, exposes only 4 fields', async () => {
@@ -68,8 +68,9 @@ describe('GET /api/security/events', () => {
     expect(s).not.toContain('hunter2');
     expect(s).not.toContain('=abc');
     expect(s).not.toContain('SECRET SUBJECT');
-    const af = r.body.events.find((e: { type: string }) => e.type === 'auth-failures');
+    const af = r.body.events.find((e: { source: string }) => e.source === '203.0.113.7');
     expect(af.source).toBe('203.0.113.7');
+    expect(r.body.events.some((e: { source: string }) => e.source === '198.51.100.5')).toBe(true);
     expect(Object.keys(af).sort()).toEqual(['message', 'source', 'time', 'type']);
   });
   it('is sorted newest first and honours limit', async () => {

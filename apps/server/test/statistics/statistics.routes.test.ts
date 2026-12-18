@@ -16,14 +16,15 @@ const dom = (name: string, organizationId: string) =>
 async function setup(mcOpts: Parameters<typeof fakeMailcow>[0] = {}) {
   const logs = {
     'rspamd-history': [
-      { unix_time: ts('2026-12-18T09:00:00Z'), action: 'no action', sender_smtp: 'x@ext.example', rcpt_smtp: ['a@a.uz'] },
-      { unix_time: ts('2026-12-18T09:10:00Z'), action: 'reject', sender_smtp: 'x@ext.example', rcpt_smtp: ['b@b.uz'] },
-      { unix_time: ts('2026-12-18T09:20:00Z'), action: 'no action', sender_smtp: 'a@a.uz', rcpt_smtp: ['q@ext.example'] },
+      { unix_time: ts('2026-12-18T09:00:00Z'), action: 'no action', user: 'unknown', sender_smtp: 'x@ext.example', rcpt_smtp: ['a@a.uz'] },
+      { unix_time: ts('2026-12-18T09:10:00Z'), action: 'reject', user: 'unknown', sender_smtp: 'x@ext.example', rcpt_smtp: ['b@b.uz'] },
+      { unix_time: ts('2026-12-18T09:20:00Z'), action: 'no action', user: 'a@a.uz', sender_smtp: 'a@a.uz', rcpt_smtp: ['q@ext.example'] },
     ],
     postfix: [
-      { time: '1', message: 'Q1: to=<a@a.uz>, status=bounced' },
-      { time: '2', message: 'Q2: to=<b@b.uz>, status=bounced' },
-      { time: '3', message: 'Q3: to=<b@b.uz>, status=deferred' },
+      { time: String(ts('2026-12-18T09:01:00Z')), message: 'Q1: to=<a@a.uz>, status=bounced' },
+      { time: String(ts('2026-12-18T09:02:00Z')), message: 'Q2: to=<b@b.uz>, status=bounced' },
+      { time: String(ts('2026-12-18T09:03:00Z')), message: 'Q3: to=<b@b.uz>, status=deferred' },
+      { time: String(ts('2026-12-10T09:00:00Z')), message: 'Q0: to=<a@a.uz>, status=bounced' },
     ],
   };
   const app = createTestApp({ mailcow: fakeMailcow({ logs, mailq: [{ queue_name: 'deferred' }, { queue_name: 'active' }], ...mcOpts }), now: () => NOW });
@@ -59,6 +60,7 @@ describe('GET /api/statistics/overview', () => {
       traffic24h: { sent: 1, received: 2, spam: 0, rejected: 1 },
       failedDeliveries: 3,
       mailcowStatus: 'ok',
+      complete: true,
     });
   });
   it('scoped ADMIN excludes other org data and has queue null', async () => {
@@ -89,7 +91,7 @@ describe('GET /api/statistics/email-traffic', () => {
     const r = await request(app).get('/api/statistics/email-traffic?hours=24').set(auth(admin));
     expect(r.status).toBe(200);
     expect(r.body.totals).toEqual({ sent: 1, received: 1, spam: 0, rejected: 0 });
-    expect(r.body.series).toHaveLength(24);
+    expect(r.body.series).toHaveLength(25);
     expect(JSON.stringify(r.body)).not.toContain('ext.example');
   });
   it('validates hours', async () => {
@@ -100,7 +102,14 @@ describe('GET /api/statistics/email-traffic', () => {
     const { app, sa } = await setup({ down: true });
     const r = await request(app).get('/api/statistics/email-traffic').set(auth(sa));
     expect(r.status).toBe(200);
-    expect(r.body.mailcowStatus).toBe('unavailable');
+    expect(r.body).toEqual({ totals: null, series: null, mailcowStatus: 'unavailable' });
+  });
+  it('same shape when Mailcow is not configured', async () => {
+    const app = createTestApp();
+    await registerSuperAdmin(app);
+    const sa = (await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password)).accessToken;
+    const r = await request(app).get('/api/statistics/email-traffic').set(auth(sa));
+    expect(r.body).toEqual({ totals: null, series: null, mailcowStatus: 'unavailable' });
   });
 });
 
