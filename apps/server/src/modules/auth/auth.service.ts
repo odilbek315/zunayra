@@ -9,7 +9,7 @@ export function toPublicUser(u: User): PublicUser {
   return rest;
 }
 
-const slugify = (s: string): string =>
+export const slugify = (s: string): string =>
   s
     .toLowerCase()
     .normalize('NFKD')

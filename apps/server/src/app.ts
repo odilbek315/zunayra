@@ -8,7 +8,10 @@ import type { PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config.js';
 import { AppError, STATUS_BY_CODE } from './lib/errors.js';
 import { createLogger } from './logger.js';
+import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createOrgRouter } from './modules/organizations/org.routes.js';
+import { createUsersRouter } from './modules/users/users.routes.js';
 
 export interface AppDeps {
   config: AppConfig;
@@ -86,7 +89,13 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   // routers are mounted here by later tasks
-  if (deps.prisma) app.use('/api/auth', createAuthRouter({ ...deps, prisma: deps.prisma }));
+  if (deps.prisma) {
+    const d = { ...deps, prisma: deps.prisma };
+    app.use('/api/auth', createAuthRouter(d));
+    app.use('/api/organizations', createOrgRouter(d));
+    app.use('/api/users', createUsersRouter(d));
+    app.use('/api/audit-logs', createAuditRouter(d));
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

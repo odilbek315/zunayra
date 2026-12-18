@@ -1,3 +1,5 @@
+import type { Role, User } from '@prisma/client';
+import { hashPassword } from '../../src/modules/auth/password.js';
 import type { Express } from 'express';
 import request from 'supertest';
 import { createApp, type AppDeps } from '../../src/app.js';
@@ -44,4 +46,27 @@ export async function loginAs(
   const cookie = raw?.find((c) => c.startsWith('refresh_token='))?.split(';')[0];
   if (!cookie) throw new Error('loginAs: no refresh_token cookie');
   return { accessToken: res.body.accessToken as string, cookie };
+}
+
+let userSeq = 0;
+
+/** Creates a user directly in the DB and logs in. Defaults to the first organization. */
+export async function createUserAndLogin(
+  app: Express,
+  role: Role,
+  orgId?: string,
+): Promise<{ user: User; token: string; password: string }> {
+  const password = 'TestPassword12345';
+  const organizationId = orgId ?? (await testPrisma.organization.findFirstOrThrow({ orderBy: { createdAt: 'asc' } })).id;
+  const user = await testPrisma.user.create({
+    data: {
+      email: `${role.toLowerCase()}-${Date.now()}-${userSeq++}@test.uz`,
+      name: `Test ${role}`,
+      role,
+      organizationId,
+      passwordHash: await hashPassword(password),
+    },
+  });
+  const { accessToken } = await loginAs(app, user.email, password);
+  return { user, token: accessToken, password };
 }
