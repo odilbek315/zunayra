@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  DOMAIN_ADMIN
+  VIEWER
+}
+
+enum SyncStatus {
+  SYNCED
+  PENDING
+  FAILED
+  ORPHANED
+}
+
+// Mailcow active: 1 / 0 / 2
+enum MailboxStatus {
+  ACTIVE
+  DISABLED
+  LOGIN_DISABLED
+}
+
+enum AuditResult {
+  SUCCESS
+  FAILURE
+}
+
+enum BackupType {
+  PLATFORM_DB
+  MAILCOW
+}
+
+enum BackupStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum BackupTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users     User[]
+  domains   Domain[]
+}
+
+model User {
+  id                String         @id @default(uuid())
+  email             String         @unique
+  passwordHash      String
+  name              String
+  role              Role
+  organizationId    String? // null only for SUPER_ADMIN
+  organization      Organization?  @relation(fields: [organizationId], references: [id])
+  isActive          Boolean        @default(true)
+  lastLoginAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  domainMemberships DomainMember[]
+  refreshTokens     RefreshToken[]
+}
+
+model Domain {
+  id                     String             @id @default(uuid())
+  name                   String             @unique
+  organizationId         String
+  organization           Organization       @relation(fields: [organizationId], references: [id])
+  description            String?
+  isActive               Boolean            @default(true)
+  maxMailboxes           Int
+  maxAliases             Int
+  totalQuotaMiB          Int
+  defaultMailboxQuotaMiB Int
+  maxMailboxQuotaMiB     Int
+  syncStatus             SyncStatus         @default(PENDING)
+  lastSyncedAt           DateTime?
+  lastSyncError          String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  members                DomainMember[]
+  mailboxes              Mailbox[]
+  aliases                MailAlias[]
+  distributionLists      DistributionList[]
+}
+
+model DomainMember {
+  id        String   @id @default(uuid())
+  userId    String
+  domainId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  domain    Domain   @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, domainId])
+}
+
+model Mailbox {
+  id               String        @id @default(uuid())
+  address          String        @unique
+  localPart        String
+  domainId         String
+  domain           Domain        @relation(fields: [domainId], references: [id])
+  displayName      String
+  quotaMiB         Int
+  usedBytes        BigInt        @default(0)
+  messageCount     Int           @default(0)
+  status           MailboxStatus @default(ACTIVE)
+  mailcowCreatedAt DateTime?
+  syncStatus       SyncStatus    @default(PENDING)
+  lastSyncedAt     DateTime?
+  lastSyncError    String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model MailAlias {
+  id               String            @id @default(uuid())
+  address          String            @unique
+  domainId         String
+  domain           Domain            @relation(fields: [domainId], references: [id])
+  goto             String[]
+  isActive         Boolean           @default(true)
+  mailcowId        Int?              @unique
+  publicComment    String?
+  syncStatus       SyncStatus        @default(PENDING)
+  lastSyncedAt     DateTime?
+  lastSyncError    String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  distributionList DistributionList?
+}
+
+model DistributionList {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  domainId    String
+  domain      Domain    @relation(fields: [domainId], references: [id])
+  aliasId     String    @unique
+  alias       MailAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([domainId, name])
+}
+
+// No FK on actorId so logs survive user deletion.
+model AuditLog {
+  id             String      @id @default(uuid())
+  actorId        String?
+  actorEmail     String
+  organizationId String?
+  action         String
+  entityType     String
+  entityId       String?
+  result         AuditResult
+  details        Json?
+  ip             String?
+  createdAt      DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([organizationId, createdAt])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  familyId     String
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  @@index([familyId])
+}
+
+model ServerStatus {
+  id               String   @id @default(uuid())
+  checkedAt        DateTime @default(now())
+  mailcowReachable Boolean
+  mailcowVersion   String?
+  containers       Json?
+  vmail            Json?
+  host             Json?
+  error            String?
+  createdAt        DateTime @default(now())
+
+  @@index([checkedAt])
+}
+
+model BackupRecord {
+  id                  String        @id @default(uuid())
+  type                BackupType
+  status              BackupStatus
+  trigger             BackupTrigger
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  filePath            String?
+  sizeBytes           BigInt?
+  sha256              String?
+  integrityVerifiedAt DateTime?
+  error               String?
+  createdById         String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}

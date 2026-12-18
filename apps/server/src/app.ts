@@ -4,14 +4,15 @@ import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import type { PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config.js';
 import { AppError, STATUS_BY_CODE } from './lib/errors.js';
 import { createLogger } from './logger.js';
 
 export interface AppDeps {
   config: AppConfig;
-  // Tightened by later tasks (PrismaClient, MailcowService, DnsResolver).
-  prisma?: unknown;
+  // Tightened by later tasks (MailcowService, DnsResolver).
+  prisma?: PrismaClient;
   mailcow?: unknown;
   dns?: unknown;
   tlsProbe?: unknown;
