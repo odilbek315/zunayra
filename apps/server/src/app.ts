@@ -8,6 +8,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config.js';
 import { AppError, STATUS_BY_CODE } from './lib/errors.js';
 import { createLogger } from './logger.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 
 export interface AppDeps {
   config: AppConfig;
@@ -85,6 +86,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   // routers are mounted here by later tasks
+  if (deps.prisma) app.use('/api/auth', createAuthRouter({ ...deps, prisma: deps.prisma }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

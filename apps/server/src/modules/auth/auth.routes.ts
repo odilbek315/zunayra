@@ -1,0 +1,228 @@
+import type { CookieOptions, Request, Response } from 'express';
+import { Router } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import type { AppDeps } from '../../app.js';
+import { notFound } from '../../lib/errors.js';
+import { AppError } from '../../lib/errors.js';
+import { asyncHandler, validate } from '../../lib/http.js';
+import { audit } from '../audit/audit.service.js';
+import { changePassword, authenticate, registerFirstUser, toPublicUser } from './auth.service.js';
+import { changePasswordSchema, loginSchema, registerSchema, sessionIdParams } from './auth.schemas.js';
+import { requireAuth } from './middleware.js';
+import { hashToken, issueRefreshToken, rotateRefreshToken, signAccessToken } from './tokens.js';
+import type { PrismaClient } from '@prisma/client';
+
+const COOKIE = 'refresh_token';
+const COOKIE_PATH = '/api/auth';
+
+export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Router {
+  const { config, prisma } = deps;
+  const now = () => deps.now?.() ?? new Date();
+  const router = Router();
+  const auth = requireAuth(prisma, config);
+
+  const cookieOpts = (): CookieOptions => ({
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: config.nodeEnv === 'production',
+    path: COOKIE_PATH,
+  });
+  const setCookie = (res: Response, token: string) =>
+    res.cookie(COOKIE, token, { ...cookieOpts(), maxAge: config.refreshTokenTtlSec * 1000 });
+  const clearCookie = (res: Response) => res.clearCookie(COOKIE, cookieOpts());
+  const meta = (req: Request) => ({
+    ttlSec: config.refreshTokenTtlSec,
+    userAgent: req.get('user-agent')?.slice(0, 255) ?? null,
+    ip: req.ip ?? null,
+    now: now(),
+  });
+
+  // Always on (also in tests); keyed by ip + email.
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: deps.rateLimits?.loginMax ?? 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const email = (req.body as { email?: unknown } | undefined)?.email;
+      const e = typeof email === 'string' ? email.trim().toLowerCase() : '';
+      return `${ipKeyGenerator(req.ip ?? '')}|${e}`;
+    },
+    handler: (_req, res) => {
+      res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many login attempts, try again later' } });
+    },
+  });
+
+  router.post(
+    '/register',
+    validate({ body: registerSchema }),
+    asyncHandler(async (req, res) => {
+      const body = req.valid.body as { email: string; password: string; name: string; organizationName: string };
+      try {
+        const user = await registerFirstUser(prisma, body);
+        await audit.record(prisma, {
+          actor: user,
+          action: 'auth.register',
+          entityType: 'User',
+          entityId: user.id,
+          result: 'SUCCESS',
+          ip: req.ip,
+        });
+        res.status(201).json({ user: toPublicUser(user) });
+      } catch (e) {
+        if (e instanceof AppError) {
+          await audit.record(prisma, {
+            actor: null,
+            actorEmail: body.email,
+            action: 'auth.register',
+            entityType: 'User',
+            result: 'FAILURE',
+            details: { code: e.code },
+            ip: req.ip,
+          });
+        }
+        throw e;
+      }
+    }),
+  );
+
+  router.post(
+    '/login',
+    loginLimiter,
+    validate({ body: loginSchema }),
+    asyncHandler(async (req, res) => {
+      const { email, password } = req.valid.body as { email: string; password: string };
+      const user = await authenticate(prisma, email, password);
+      if (!user) {
+        await audit.record(prisma, {
+          actor: null,
+          actorEmail: email,
+          action: 'auth.login',
+          entityType: 'User',
+          result: 'FAILURE',
+          ip: req.ip,
+        });
+        throw new AppError('UNAUTHORIZED', 'Invalid email or password');
+      }
+      await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now() } });
+      const { token } = await issueRefreshToken(prisma, user.id, null, meta(req));
+      setCookie(res, token);
+      await audit.record(prisma, {
+        actor: user,
+        action: 'auth.login',
+        entityType: 'User',
+        entityId: user.id,
+        result: 'SUCCESS',
+        ip: req.ip,
+      });
+      res.json({ accessToken: signAccessToken(user, config), user: toPublicUser(user) });
+    }),
+  );
+
+  router.post(
+    '/refresh',
+    asyncHandler(async (req, res) => {
+      const presented = (req.cookies as Record<string, unknown> | undefined)?.[COOKIE];
+      if (typeof presented !== 'string' || !presented) {
+        throw new AppError('UNAUTHORIZED', 'Missing refresh token');
+      }
+      try {
+        const { user, token } = await rotateRefreshToken(prisma, presented, meta(req));
+        setCookie(res, token);
+        res.json({ accessToken: signAccessToken(user, config) });
+      } catch (e) {
+        clearCookie(res);
+        throw e;
+      }
+    }),
+  );
+
+  router.post(
+    '/logout',
+    asyncHandler(async (req, res) => {
+      const presented = (req.cookies as Record<string, unknown> | undefined)?.[COOKIE];
+      if (typeof presented === 'string' && presented) {
+        await prisma.refreshToken.updateMany({
+          where: { tokenHash: hashToken(presented), revokedAt: null },
+          data: { revokedAt: now() },
+        });
+      }
+      clearCookie(res);
+      res.status(204).end();
+    }),
+  );
+
+  router.get(
+    '/me',
+    auth,
+    asyncHandler(async (req, res) => {
+      const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+      if (!user) throw new AppError('UNAUTHORIZED', 'Authentication required');
+      res.json({ user: toPublicUser(user) });
+    }),
+  );
+
+  router.post(
+    '/change-password',
+    auth,
+    validate({ body: changePasswordSchema }),
+    asyncHandler(async (req, res) => {
+      const { currentPassword, newPassword } = req.valid.body as { currentPassword: string; newPassword: string };
+      const actor = req.user!;
+      try {
+        await changePassword(prisma, actor.id, currentPassword, newPassword);
+      } catch (e) {
+        await audit.record(prisma, {
+          actor,
+          action: 'auth.change-password',
+          entityType: 'User',
+          entityId: actor.id,
+          result: 'FAILURE',
+          details: { code: e instanceof AppError ? e.code : 'INTERNAL' },
+          ip: req.ip,
+        });
+        throw e;
+      }
+      await audit.record(prisma, {
+        actor,
+        action: 'auth.change-password',
+        entityType: 'User',
+        entityId: actor.id,
+        result: 'SUCCESS',
+        ip: req.ip,
+      });
+      clearCookie(res);
+      res.status(204).end();
+    }),
+  );
+
+  router.get(
+    '/sessions',
+    auth,
+    asyncHandler(async (req, res) => {
+      const rows = await prisma.refreshToken.findMany({
+        where: { userId: req.user!.id, revokedAt: null, expiresAt: { gt: now() } },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, userAgent: true, ip: true, createdAt: true, expiresAt: true },
+      });
+      res.json(rows);
+    }),
+  );
+
+  router.delete(
+    '/sessions/:id',
+    auth,
+    validate({ params: sessionIdParams }),
+    asyncHandler(async (req, res) => {
+      const { id } = req.valid.params as { id: string };
+      const r = await prisma.refreshToken.updateMany({
+        where: { id, userId: req.user!.id, revokedAt: null },
+        data: { revokedAt: now() },
+      });
+      if (r.count === 0) throw notFound('Session not found');
+      res.status(204).end();
+    }),
+  );
+
+  return router;
+}
