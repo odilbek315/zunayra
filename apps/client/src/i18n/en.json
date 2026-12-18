@@ -1,26 +1,142 @@
 {
-  "app": { "name": "Zunayra" },
+  "app": {
+    "name": "Zunayra"
+  },
   "nav": {
-    "dashboard": "Dashboard", "organizations": "Organizations", "users": "Users", "domains": "Domains",
-    "mailboxes": "Mailboxes", "aliases": "Aliases", "lists": "Distribution lists", "monitoring": "Monitoring",
-    "statistics": "Statistics", "security": "Security", "audit": "Audit logs", "backups": "Backups", "settings": "Settings"
+    "dashboard": "Dashboard",
+    "organizations": "Organizations",
+    "users": "Users",
+    "domains": "Domains",
+    "mailboxes": "Mailboxes",
+    "aliases": "Aliases",
+    "lists": "Distribution lists",
+    "monitoring": "Monitoring",
+    "statistics": "Statistics",
+    "security": "Security",
+    "audit": "Audit logs",
+    "backups": "Backups",
+    "settings": "Settings"
   },
   "auth": {
-    "signIn": "Sign in", "signInTitle": "Sign in to Zunayra", "email": "Email", "password": "Password",
-    "name": "Your name", "organization": "Organization name", "register": "Create account",
-    "registerTitle": "Set up Zunayra", "registerHint": "Creates the first administrator. Only available before any user exists.",
-    "noAccount": "First time here?", "haveAccount": "Back to sign in", "logout": "Log out"
+    "signIn": "Sign in",
+    "signInTitle": "Sign in to Zunayra",
+    "email": "Email",
+    "password": "Password",
+    "name": "Your name",
+    "organization": "Organization name",
+    "register": "Create account",
+    "registerTitle": "Set up Zunayra",
+    "registerHint": "Creates the first administrator. Only available before any user exists.",
+    "noAccount": "First time here?",
+    "haveAccount": "Back to sign in",
+    "logout": "Log out"
   },
   "common": {
-    "loading": "Loading…", "empty": "Nothing here yet.", "error": "Something went wrong.", "retry": "Retry",
-    "search": "Search…", "previous": "Previous", "next": "Next", "cancel": "Cancel", "delete": "Delete",
-    "comingSoon": "Coming soon", "comingSoonText": "This section is not built yet.",
-    "pageOf": "Page {{page}} of {{pages}} ({{total}} total)", "toggleTheme": "Toggle theme", "menu": "Menu"
+    "loading": "Loading…",
+    "empty": "Nothing here yet.",
+    "error": "Something went wrong.",
+    "retry": "Retry",
+    "search": "Search…",
+    "previous": "Previous",
+    "next": "Next",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "comingSoon": "Coming soon",
+    "comingSoonText": "This section is not built yet.",
+    "pageOf": "Page {{page}} of {{pages}} ({{total}} total)",
+    "toggleTheme": "Toggle theme",
+    "menu": "Menu",
+    "close": "Close",
+    "name": "Name",
+    "status": "Status",
+    "actions": "Actions",
+    "active": "Active",
+    "inactive": "Inactive",
+    "edit": "Edit",
+    "save": "Save",
+    "saved": "Saved",
+    "deleted": "Deleted",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "back": "Back",
+    "copy": "Copy",
+    "copied": "Copied",
+    "add": "Add",
+    "remove": "Remove",
+    "allDomains": "All domains",
+    "allStatuses": "All statuses"
   },
   "confirm": {
     "title": "Delete {{name}}?",
     "warning": "This permanently deletes the data and cannot be undone.",
     "typeName": "Type {{name}} to confirm"
   },
-  "dashboard": { "welcome": "Welcome, {{name}}" }
+  "dashboard": {
+    "welcome": "Welcome, {{name}}",
+    "unreachable": "Mail server unreachable",
+    "activeDisabled": "{{a}} active, {{d}} disabled",
+    "storage": "Storage used",
+    "ofQuota": "of {{q}} MiB allocated",
+    "sent24": "Sent (24h)",
+    "received24": "Received (24h)",
+    "failed": "Failed deliveries (24h)",
+    "queue": "Mail queue",
+    "deferred": "{{n}} deferred",
+    "traffic": "Email traffic, last 24 hours"
+  },
+  "org": {
+    "add": "Add organization"
+  },
+  "users": {
+    "add": "Add user",
+    "role": "Role",
+    "domains": "Domain access"
+  },
+  "domains": {
+    "add": "Add domain",
+    "syncAll": "Sync all",
+    "sync": "Sync",
+    "synced": "Synced",
+    "description": "Description",
+    "overview": "Overview",
+    "checkDns": "Check DNS",
+    "createRecords": "Create these records at your DNS provider",
+    "maxMailboxes": "Max mailboxes",
+    "maxAliases": "Max aliases",
+    "totalQuotaMiB": "Total quota (MiB)",
+    "defaultMailboxQuotaMiB": "Default mailbox quota (MiB)",
+    "maxMailboxQuotaMiB": "Max mailbox quota (MiB)"
+  },
+  "dns": {
+    "kind": "Record",
+    "type": "Type",
+    "name": "Name",
+    "value": "Value",
+    "status": "Status"
+  },
+  "mailboxes": {
+    "add": "Add mailbox",
+    "localPart": "Mailbox name (before @)",
+    "displayName": "Display name",
+    "address": "Address",
+    "quota": "Quota (MiB)",
+    "usage": "Usage",
+    "resetPassword": "Reset password",
+    "blockLogin": "Block login",
+    "openWebmail": "Open Webmail",
+    "lastLogins": "Last login",
+    "messages": "Messages",
+    "missingInMailcow": "Mailbox not found in Mailcow"
+  },
+  "aliases": {
+    "add": "Add alias",
+    "goto": "Forwards to",
+    "gotoHint": "Recipients (one per line or comma separated)",
+    "comment": "Comment",
+    "managedByList": "Managed by a distribution list"
+  },
+  "lists": {
+    "add": "Add distribution list",
+    "members": "Members"
+  }
 }
