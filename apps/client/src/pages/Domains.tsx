@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { Badge, FormActions, Modal, PageHeader } from '../components/Modal';
+import { Badge, FormActions, Modal, PageHeader, Select } from '../components/Modal';
 import { PageState } from '../components/PageState';
 import { useToast } from '../components/toast';
 import { Button, Field, Input } from '../components/ui';
@@ -18,6 +18,9 @@ const DEFAULTS = { maxMailboxes: 50, maxAliases: 400, totalQuotaMiB: 10240, defa
 function DomainForm({ domain, onClose }: { domain: Domain | null; onClose: () => void }) {
   const { t } = useTranslation();
   const { run, busy } = useAct(['domains', 'domain', 'domain-options']);
+  const { user } = useAuth();
+  const orgs = useQuery({ queryKey: ['org-options'], enabled: !domain && user?.role === 'SUPER_ADMIN' && !user.organizationId, queryFn: () => api<{ items: { id: string; name: string }[] }>('/api/organizations', { query: { pageSize: 100 } }) });
+  const [organizationId, setOrganizationId] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState(domain?.description ?? '');
   const [q, setQ] = useState<Record<(typeof QUOTA_KEYS)[number], number>>(domain ? Object.fromEntries(QUOTA_KEYS.map((k) => [k, domain[k]])) as never : DEFAULTS);
@@ -27,11 +30,12 @@ function DomainForm({ domain, onClose }: { domain: Domain | null; onClose: () =>
         className="space-y-3"
         onSubmit={async (e) => {
           e.preventDefault();
-          const body = domain ? { description, ...q } : { name, description: description || undefined, ...q };
+          const body = domain ? { description, ...q } : { name, organizationId: organizationId || undefined, description: description || undefined, ...q };
           const ok = await run(() => api(domain ? `/api/domains/${domain.id}` : '/api/domains', { method: domain ? 'PUT' : 'POST', body }), t('common.saved'));
           if (ok) onClose();
         }}
       >
+        {orgs.data && <Field label={t('nav.organizations')}><Select value={organizationId} onChange={(e) => setOrganizationId(e.target.value)} required><option value="">—</option>{orgs.data.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>}
         {!domain && <Field label={t('common.name')}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="example.com" required /></Field>}
         <Field label={t('domains.description')}><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-3">
