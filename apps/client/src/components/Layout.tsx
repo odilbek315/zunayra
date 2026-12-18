@@ -5,6 +5,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
+import { LANG_KEY, LANGS } from '../i18n';
 import { type Role, useAuth } from '../lib/auth';
 import { ThemeToggle } from './theme';
 import { Button } from './ui';
@@ -34,7 +35,7 @@ export const visibleNav = (role: Role) => NAV.filter((n) => !n.roles || n.roles.
 
 export function Layout() {
   const { user, organization, logout } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   if (!user) return null;
   return (
@@ -71,6 +72,25 @@ export function Layout() {
             <span className="hidden text-sm sm:inline">
               {user.name} <span className="text-muted-foreground">({user.role})</span>
             </span>
+            <select
+              aria-label="Language"
+              className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+              value={i18n.resolvedLanguage ?? 'en'}
+              onChange={(e) => {
+                void i18n.changeLanguage(e.target.value);
+                try {
+                  localStorage.setItem(LANG_KEY, e.target.value);
+                } catch {
+                  /* ignore */
+                }
+              }}
+            >
+              {LANGS.map((l) => (
+                <option key={l} value={l}>
+                  {l.toUpperCase()}
+                </option>
+              ))}
+            </select>
             <ThemeToggle />
             <Button variant="outline" onClick={() => void logout()}>
               <LogOut size={14} />
