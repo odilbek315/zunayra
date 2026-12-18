@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type { AppDeps } from '../../app.js';
 import { AppError, conflict, forbidden, notFound, validation } from '../../lib/errors.js';
 import { asyncHandler, validate } from '../../lib/http.js';
+import { pageArgs, paginationQuery, toPage, type PaginationQuery } from '../../lib/pagination.js';
 import { audit } from '../audit/audit.service.js';
 import { toPublicUser } from '../auth/auth.service.js';
 import { requireAuth, type AuthUser } from '../auth/middleware.js';
@@ -49,12 +50,23 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
     }
   }
 
-  const fail = (req: Express.Request & { ip?: string }, actor: AuthUser, action: string, e: unknown, entityId?: string) =>
+  /** Failure rows go to the target's org; platform-level SUPER_ADMIN actions without a known org get null. */
+  const initialAuditOrg = (actor: AuthUser): string | null => (isSuper(actor) ? null : actor.organizationId);
+
+  const fail = (
+    req: Express.Request & { ip?: string },
+    actor: AuthUser,
+    action: string,
+    e: unknown,
+    entityId: string | undefined,
+    organizationId: string | null,
+  ) =>
     audit.record(prisma, {
       actor,
       action,
       entityType: 'User',
       entityId,
+      organizationId,
       result: 'FAILURE',
       details: { code: e instanceof AppError ? e.code : 'INTERNAL' },
       ip: req.ip,
@@ -62,18 +74,36 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
 
   router.get(
     '/',
+    validate({ query: paginationQuery }),
     asyncHandler(async (req, res) => {
-      const rows = await prisma.user.findMany({
-        where: userScope(req.user!),
-        orderBy: { createdAt: 'asc' },
-        include: { domainMemberships: { select: { domainId: true } } },
-      });
-      res.json(
-        rows.map(({ domainMemberships, ...u }) => ({
-          ...toPublicUser(u as never),
-          domainIds: domainMemberships.map((m) => m.domainId),
-        })),
-      );
+      const q = req.valid.query as PaginationQuery;
+      const where: Prisma.UserWhereInput = {
+        AND: [
+          userScope(req.user!),
+          q.search
+            ? {
+                OR: [
+                  { email: { contains: q.search, mode: 'insensitive' } },
+                  { name: { contains: q.search, mode: 'insensitive' } },
+                ],
+              }
+            : {},
+        ],
+      };
+      const [rows, total] = await Promise.all([
+        prisma.user.findMany({
+          where,
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          include: { domainMemberships: { select: { domainId: true } } },
+          ...pageArgs(q),
+        }),
+        prisma.user.count({ where }),
+      ]);
+      const items = rows.map(({ domainMemberships, ...u }) => ({
+        ...toPublicUser(u as never),
+        domainIds: domainMemberships.map((m) => m.domainId),
+      }));
+      res.json(toPage(items, total, q));
     }),
   );
 
@@ -105,6 +135,7 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
         organizationId?: string;
         domainIds?: string[];
       };
+      let auditOrg = initialAuditOrg(actor);
       try {
         let orgId: string;
         if (isSuper(actor)) {
@@ -117,8 +148,10 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
           if (body.organizationId && body.organizationId !== actor.organizationId) {
             throw forbidden('You can only create users in your own organization');
           }
-          orgId = actor.organizationId!;
+          if (!actor.organizationId) throw forbidden('Your account has no organization');
+          orgId = actor.organizationId;
         }
+        auditOrg = orgId;
         const domainIds = body.domainIds ?? [];
         await assertGrantable(actor, orgId, domainIds);
         const passwordHash = await hashPassword(body.password);
@@ -152,7 +185,7 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
         });
         res.status(201).json({ ...toPublicUser(created), domainIds: [...new Set(domainIds)] });
       } catch (e) {
-        await fail(req, actor, 'user.create', e);
+        await fail(req, actor, 'user.create', e, undefined, auditOrg);
         throw e;
       }
     }),
@@ -165,16 +198,20 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
       const actor = req.user!;
       const { id } = req.valid.params as { id: string };
       const body = req.valid.body as { name?: string; role?: Role; isActive?: boolean; domainIds?: string[] };
+      let auditOrg = initialAuditOrg(actor);
       try {
         const target = await loadManagedUser(actor, id);
+        auditOrg = target.organizationId;
         if (id === actor.id && (body.isActive === false || (body.role && body.role !== actor.role))) {
           throw conflict('You cannot deactivate yourself or change your own role');
         }
         if (body.role && !isSuper(actor) && !ADMIN_MANAGEABLE.includes(body.role)) {
           throw forbidden('You cannot assign this role');
         }
-        const orgId = target.organizationId ?? actor.organizationId ?? '';
-        if (body.domainIds) await assertGrantable(actor, orgId, body.domainIds);
+        if (body.domainIds) {
+          if (!target.organizationId) throw validation({ domainIds: 'User has no organization; cannot grant domains' });
+          await assertGrantable(actor, target.organizationId, body.domainIds);
+        }
 
         const updated = await prisma.$transaction(async (tx) => {
           const u = await tx.user.update({
@@ -211,7 +248,7 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
         const memberships = await prisma.domainMember.findMany({ where: { userId: id }, select: { domainId: true } });
         res.json({ ...toPublicUser(updated), domainIds: memberships.map((m) => m.domainId) });
       } catch (e) {
-        await fail(req, actor, 'user.update', e, id);
+        await fail(req, actor, 'user.update', e, id, auditOrg);
         throw e;
       }
     }),
@@ -224,8 +261,10 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
       const actor = req.user!;
       const { id } = req.valid.params as { id: string };
       const { confirm } = req.valid.body as { confirm?: string };
+      let auditOrg = initialAuditOrg(actor);
       try {
         const target = await loadManagedUser(actor, id);
+        auditOrg = target.organizationId;
         if (id === actor.id) throw conflict('You cannot delete yourself');
         if (confirm !== target.email) {
           throw new AppError('CONFIRMATION_REQUIRED', 'Type the user email to confirm deletion');
@@ -243,7 +282,7 @@ export function createUsersRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
         });
         res.status(204).end();
       } catch (e) {
-        await fail(req, actor, 'user.delete', e, id);
+        await fail(req, actor, 'user.delete', e, id, auditOrg);
         throw e;
       }
     }),

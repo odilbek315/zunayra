@@ -3,18 +3,17 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../../app.js';
 import { asyncHandler, validate } from '../../lib/http.js';
+import { pageArgs, paginationQuery, toPage } from '../../lib/pagination.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requirePermission } from '../authz/permissions.js';
 
-const querySchema = z.object({
+const querySchema = paginationQuery.extend({
   action: z.string().min(1).max(100).optional(),
   entityType: z.string().min(1).max(100).optional(),
   actorId: z.string().min(1).max(64).optional(),
   result: z.enum(['SUCCESS', 'FAILURE']).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
 
 export function createAuditRouter(deps: AppDeps & { prisma: PrismaClient }): Router {
@@ -32,6 +31,12 @@ export function createAuditRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
       const where: Prisma.AuditLogWhereInput = {
         // Tenant filter is decided by role, never by organizationId === null.
         ...(user.role === 'SUPER_ADMIN' ? {} : { organizationId: user.organizationId ?? '__none__' }),
+        ...(q.search && {
+          OR: [
+            { action: { contains: q.search, mode: 'insensitive' as const } },
+            { actorEmail: { contains: q.search, mode: 'insensitive' as const } },
+          ],
+        }),
         ...(q.action && { action: q.action }),
         ...(q.entityType && { entityType: q.entityType }),
         ...(q.actorId && { actorId: q.actorId }),
@@ -42,12 +47,11 @@ export function createAuditRouter(deps: AppDeps & { prisma: PrismaClient }): Rou
         prisma.auditLog.findMany({
           where,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          skip: (q.page - 1) * q.pageSize,
-          take: q.pageSize,
+          ...pageArgs(q),
         }),
         prisma.auditLog.count({ where }),
       ]);
-      res.json({ items, total, page: q.page, pageSize: q.pageSize });
+      res.json(toPage(items, total, q));
     }),
   );
 

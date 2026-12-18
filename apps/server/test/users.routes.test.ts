@@ -90,9 +90,17 @@ describe('users routes', () => {
     const { app, admin, sa, userB } = await setup();
     const list = await request(app).get('/api/users').set(auth(admin.token));
     expect(list.status).toBe(200);
-    expect(list.body.map((u: any) => u.id)).not.toContain(userB.user.id);
-    expect(list.body.every((u: any) => u.passwordHash === undefined)).toBe(true);
-    expect((await request(app).get('/api/users').set(auth(sa))).body.length).toBe(4);
+    expect(list.body.items.map((u: any) => u.id)).not.toContain(userB.user.id);
+    expect(list.body.items.every((u: any) => u.passwordHash === undefined)).toBe(true);
+    const all = (await request(app).get('/api/users').set(auth(sa))).body;
+    expect(all).toMatchObject({ total: 4, page: 1, pageSize: 20 });
+    expect(all.items).toHaveLength(4);
+    const paged = (await request(app).get('/api/users?pageSize=2&page=2').set(auth(sa))).body;
+    expect(paged).toMatchObject({ total: 4, page: 2, pageSize: 2 });
+    expect(paged.items).toHaveLength(2);
+    const found = (await request(app).get(`/api/users?search=${userB.user.email.slice(0, 8).toUpperCase()}`).set(auth(sa))).body;
+    expect(found.items.map((u: any) => u.id)).toContain(userB.user.id);
+    expect((await request(app).get('/api/users?pageSize=101').set(auth(sa))).status).toBe(400);
     expect((await request(app).get(`/api/users/${userB.user.id}`).set(auth(admin.token))).status).toBe(404);
     expect((await request(app).put(`/api/users/${userB.user.id}`).set(auth(admin.token)).send({ name: 'Z' })).status).toBe(404);
     expect((await request(app).delete(`/api/users/${userB.user.id}`).set(auth(admin.token)).send({ confirm: userB.user.email })).status).toBe(404);
@@ -143,5 +151,29 @@ describe('users routes', () => {
     const ok = await request(app).delete(`/api/users/${v.user.id}`).set(auth(admin.token)).send({ confirm: v.user.email });
     expect(ok.status).toBe(204);
     expect(await testPrisma.user.findUnique({ where: { id: v.user.id } })).toBeNull();
+  });
+
+  it('failure audit rows land in the target tenant, not the SUPER_ADMIN bootstrap org', async () => {
+    const { app, sa, orgA, orgB, admin, userB } = await setup();
+    await testPrisma.auditLog.deleteMany();
+    // SUPER_ADMIN fails to delete an org-B user (wrong confirm), and updates one successfully.
+    expect((await request(app).delete(`/api/users/${userB.user.id}`).set(auth(sa)).send({ confirm: 'x' })).status).toBe(400);
+    expect((await request(app).put(`/api/users/${userB.user.id}`).set(auth(sa)).send({ name: 'Q' })).status).toBe(200);
+    const rows = await testPrisma.auditLog.findMany();
+    expect(rows.length).toBe(2);
+    expect(rows.every((r) => r.organizationId === orgB.id)).toBe(true);
+    const seenByAdminA = await request(app).get('/api/audit-logs').set(auth(admin.token));
+    expect(seenByAdminA.body.items.filter((r: any) => r.organizationId !== orgA.id)).toEqual([]);
+    expect(seenByAdminA.body.items.map((r: any) => r.entityId)).not.toContain(userB.user.id);
+  });
+
+  it('a user without an organization cannot receive domain grants', async () => {
+    const { app, sa, orgA } = await setup();
+    const d = await testPrisma.domain.create({ data: domainData('g.uz', orgA.id) });
+    const orphan = await testPrisma.user.create({
+      data: { email: 'orphan@test.uz', name: 'O', role: 'VIEWER', passwordHash: 'x', organizationId: null },
+    });
+    const r = await request(app).put(`/api/users/${orphan.id}`).set(auth(sa)).send({ domainIds: [d.id] });
+    expect(r.status).toBe(400);
   });
 });

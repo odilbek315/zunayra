@@ -38,7 +38,7 @@ export async function record(prisma: PrismaClient, input: AuditInput): Promise<v
       data: {
         actorId: input.actor?.id ?? null,
         actorEmail: input.actor?.email ?? input.actorEmail ?? 'unknown',
-        organizationId: input.organizationId ?? input.actor?.organizationId ?? null,
+        organizationId: input.organizationId !== undefined ? input.organizationId : (input.actor?.organizationId ?? null),
         action: input.action,
         entityType: input.entityType,
         entityId: input.entityId ?? null,

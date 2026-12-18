@@ -56,6 +56,15 @@ describe('GET /api/audit-logs', () => {
     expect((await request(app).get('/api/audit-logs?result=BAD').set(auth(sa))).status).toBe(400);
   });
 
+  it('uses the global pagination contract', async () => {
+    const { app, sa } = await setup();
+    const r = await request(app).get('/api/audit-logs').set(auth(sa));
+    expect(r.body).toMatchObject({ page: 1, pageSize: 20 });
+    expect((await request(app).get('/api/audit-logs?pageSize=101').set(auth(sa))).status).toBe(400);
+    const p = await request(app).get('/api/audit-logs?pageSize=1&page=2').set(auth(sa));
+    expect(p.body.items).toHaveLength(1);
+  });
+
   it('VIEWER, DOMAIN_ADMIN: 403; anonymous: 401', async () => {
     const { app } = await setup();
     expect((await request(app).get('/api/audit-logs')).status).toBe(401);
