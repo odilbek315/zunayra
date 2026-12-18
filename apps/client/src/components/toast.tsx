@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import { createContext, useCallback, useContext, useState } from 'react';
 
 interface Toast {
@@ -23,9 +24,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((i) => (
           <div
             key={i.id}
-            className={`rounded-md border px-4 py-3 text-sm shadow bg-card ${i.kind === 'error' ? 'border-destructive text-destructive' : 'border-border'}`}
+            className={`glass-strong flex items-start gap-2 rounded-control px-4 py-3 text-sm ${i.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
           >
-            {i.text}
+            {i.kind === 'error' ? <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> : <CircleCheck size={16} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />}
+            <span>{i.text}</span>
           </div>
         ))}
       </div>

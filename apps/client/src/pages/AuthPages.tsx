@@ -1,6 +1,8 @@
+import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { LangSwitcher } from '../components/Layout';
 import { ThemeToggle } from '../components/theme';
 import { useToast } from '../components/toast';
 import { Button, Field, Input } from '../components/ui';
@@ -9,11 +11,17 @@ import { useAuth } from '../lib/auth';
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-4 top-4 flex items-center gap-2">
+        <LangSwitcher />
         <ThemeToggle />
       </div>
-      <div className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-card p-6">
-        <h1 className="text-xl font-semibold">{title}</h1>
+      <div className="glass-strong w-full max-w-sm space-y-4 rounded-glass p-8">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-control bg-primary text-primary-foreground">
+            <Mail size={20} />
+          </span>
+          <h1 className="font-display text-xl font-bold">{title}</h1>
+        </div>
         {children}
       </div>
     </div>
@@ -58,7 +66,7 @@ export function LoginPage() {
       </form>
       <p className="text-sm text-muted-foreground">
         {t('auth.noAccount')}{' '}
-        <Link to="/register" className="text-primary underline">
+        <Link to="/register" className="font-medium text-primary underline">
           {t('auth.register')}
         </Link>
       </p>
@@ -109,7 +117,7 @@ export function RegisterPage() {
           {t('auth.register')}
         </Button>
       </form>
-      <Link to="/login" className="text-sm text-primary underline">
+      <Link to="/login" className="text-sm font-medium text-primary underline">
         {t('auth.haveAccount')}
       </Link>
     </Shell>

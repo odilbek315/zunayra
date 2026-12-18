@@ -32,7 +32,7 @@ export function ThemeToggle() {
   const { t } = useTranslation();
   return (
     <Button variant="ghost" onClick={toggle} aria-label={t('common.toggleTheme')} title={t('common.toggleTheme')}>
-      {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+      {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
     </Button>
   );
 }

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Input } from './ui';
@@ -31,13 +32,18 @@ export function DataTable<T>({ columns, rows, total, page, pageSize, onPageChang
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <div className="space-y-3">
-      {onSearch && <Input className="max-w-xs" placeholder={t('common.search')} value={text} onChange={(e) => setText(e.target.value)} />}
-      <div className="overflow-x-auto rounded-md border border-border">
+      {onSearch && (
+        <div className="relative max-w-xs">
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-9" placeholder={t('common.search')} aria-label={t('common.search')} value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+      )}
+      <div className="glass overflow-x-auto rounded-glass">
         <table className="w-full text-left text-sm">
-          <thead className="bg-muted text-muted-foreground">
+          <thead className="bg-foreground/5 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               {columns.map((c) => (
-                <th key={c.header} className="px-3 py-2 font-medium">
+                <th key={c.header} className="px-4 py-3 font-semibold">
                   {c.header}
                 </th>
               ))}
@@ -46,15 +52,15 @@ export function DataTable<T>({ columns, rows, total, page, pageSize, onPageChang
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-6 text-center text-muted-foreground">
+                <td colSpan={columns.length} className="px-4 py-10 text-center text-muted-foreground">
                   {t('common.empty')}
                 </td>
               </tr>
             ) : (
               rows.map((r) => (
-                <tr key={rowKey(r)} className="border-t border-border">
+                <tr key={rowKey(r)} className="border-t border-border/50 transition-colors hover:bg-foreground/5">
                   {columns.map((c) => (
-                    <td key={c.header} className="px-3 py-2">
+                    <td key={c.header} className="px-4 py-3">
                       {c.cell(r)}
                     </td>
                   ))}
@@ -67,11 +73,13 @@ export function DataTable<T>({ columns, rows, total, page, pageSize, onPageChang
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>{t('common.pageOf', { page, pages, total })}</span>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+          <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+            <ChevronLeft size={14} aria-hidden="true" />
             {t('common.previous')}
           </Button>
-          <Button variant="outline" disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
+          <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
             {t('common.next')}
+            <ChevronRight size={14} aria-hidden="true" />
           </Button>
         </div>
       </div>
