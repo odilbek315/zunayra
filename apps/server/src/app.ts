@@ -9,9 +9,11 @@ import type { AppConfig } from './config.js';
 import { AppError, STATUS_BY_CODE } from './lib/errors.js';
 import { createLogger } from './logger.js';
 import type { MailcowService } from './mailcow/service.js';
+import { createAliasesRouter } from './modules/aliases/aliases.routes.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createResolver, type DnsResolver } from './modules/dns/resolver.js';
+import { createDlRouter } from './modules/distribution-lists/dl.routes.js';
 import { createDomainsRouter } from './modules/domains/domains.routes.js';
 import { createMailboxesRouter } from './modules/mailboxes/mailboxes.routes.js';
 import { createOrgRouter } from './modules/organizations/org.routes.js';
@@ -101,6 +103,8 @@ export function createApp(deps: AppDeps): express.Express {
     app.use('/api/audit-logs', createAuditRouter(d));
     app.use('/api/domains', createDomainsRouter(d));
     app.use('/api/mailboxes', createMailboxesRouter(d));
+    app.use('/api/aliases', createAliasesRouter(d));
+    app.use('/api/distribution-lists', createDlRouter(d));
   }
 
   app.use(notFoundHandler);
