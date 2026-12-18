@@ -7,6 +7,7 @@ import { Badge, Button, Field, GlassCard, Input, PageHeader } from '../component
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAct } from '../lib/query';
+import { formatDateTime, te } from '../lib/format';
 
 interface Settings {
   mailHostname: string; webmailUrl: string; serverIpv4: string | null; corsOrigins: string[];
@@ -50,7 +51,7 @@ export function SettingsPage() {
         <Box title={t('ops.profile')}>
           <Row k={t('common.name')} v={user?.name} />
           <Row k={t('ops.email')} v={user?.email} />
-          <Row k={t('ops.role')} v={user?.role ? <Badge variant={user.role === 'SUPER_ADMIN' ? 'danger' : user.role === 'ADMIN' ? 'warning' : user.role === 'DOMAIN_ADMIN' ? 'info' : 'neutral'}>{user.role}</Badge> : null} />
+          <Row k={t('ops.role')} v={user?.role ? <Badge variant={user.role === 'SUPER_ADMIN' ? 'danger' : user.role === 'ADMIN' ? 'warning' : user.role === 'DOMAIN_ADMIN' ? 'info' : 'neutral'}>{te('role', user.role)}</Badge> : null} />
         </Box>
         <Box title={t('ops.changePassword')}>
           <form onSubmit={changePw} className="space-y-3">
@@ -65,7 +66,7 @@ export function SettingsPage() {
               <>
                 <Row k={t('ops.hostname')} v={s.mailHostname} />
                 <Row k={t('ops.baseUrl')} v={s.mailcow.baseUrl} />
-                <Row k={t('ops.connection')} v={<Badge variant={s.mailcow.connection.state === 'up' ? 'success' : 'neutral'}>{s.mailcow.connection.state}</Badge>} />
+                <Row k={t('ops.connection')} v={<Badge variant={s.mailcow.connection.state === 'up' ? 'success' : 'neutral'}>{te('state', s.mailcow.connection.state)}</Badge>} />
                 <Row k={t('ops.serverIp')} v={s.serverIpv4 ?? '—'} />
                 <Row k={t('ops.cors')} v={s.corsOrigins.join(', ') || '—'} />
                 <Row k={t('ops.webmail')} v={<a className="focus-ring rounded-control text-primary underline" href={s.webmailUrl} target="_blank" rel="noreferrer">{t('ops.openWebmail')}</a>} />
@@ -80,7 +81,7 @@ export function SettingsPage() {
                 <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0">
                     <div className="truncate">{x.userAgent ?? '—'} {x.current && <Badge variant="success">{t('ops.current')}</Badge>}</div>
-                    <div className="text-xs text-muted-foreground">{x.ip ?? '—'} · {x.createdAt.slice(0, 16).replace('T', ' ')}</div>
+                    <div className="text-xs text-muted-foreground">{x.ip ?? '—'} · {formatDateTime(x.createdAt)}</div>
                   </div>
                   {!x.current && (
                     <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(() => api(`/api/auth/sessions/${x.id}`, { method: 'DELETE' }), t('ops.revoked'))}>{t('ops.revoke')}</Button>

@@ -65,7 +65,7 @@ export function Statistics() {
                 <Tooltip {...tooltipProps} />
                 <Legend {...legendProps} />
                 {(Object.keys(SERIES) as (keyof typeof SERIES)[]).map((k) => (
-                  <Bar key={k} dataKey={k} fill={SERIES[k]} radius={[4, 4, 0, 0]} />
+                  <Bar key={k} dataKey={k} name={t(`ops.${k}`)} fill={SERIES[k]} radius={[4, 4, 0, 0]} />
                 ))}
               </BarChart>
             </ResponsiveContainer>

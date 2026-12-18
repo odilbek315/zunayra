@@ -2,7 +2,7 @@ import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { LangSwitcher } from '../components/Layout';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { ThemeToggle } from '../components/theme';
 import { useToast } from '../components/toast';
 import { Button, Field, Input } from '../components/ui';
@@ -12,7 +12,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="absolute right-4 top-4 flex items-center gap-2">
-        <LangSwitcher />
+        <LanguageSwitcher />
         <ThemeToggle />
       </div>
       <div className="glass-strong w-full max-w-sm space-y-4 rounded-glass p-8">

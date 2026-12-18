@@ -10,6 +10,7 @@ import { Badge, Button, Field, FormActions, GlassCard, Input, PageHeader, Select
 import { api, type Page } from '../lib/api';
 import { type Role, useAuth } from '../lib/auth';
 import { del, useAct, useDomainOptions, usePaged } from '../lib/query';
+import { te } from '../lib/format';
 
 interface U { id: string; email: string; name: string; role: Role; isActive: boolean; organizationId: string | null; domainIds: string[] }
 const ROLES: Role[] = ['SUPER_ADMIN', 'ADMIN', 'DOMAIN_ADMIN', 'VIEWER'];
@@ -44,7 +45,7 @@ export function Users() {
           columns={[
             { header: t('auth.email'), cell: (r) => r.email },
             { header: t('common.name'), cell: (r) => r.name },
-            { header: t('users.role'), cell: (r) => <Badge variant={r.role === 'SUPER_ADMIN' ? 'danger' : r.role === 'ADMIN' ? 'warning' : r.role === 'DOMAIN_ADMIN' ? 'info' : 'neutral'}>{r.role}</Badge> },
+            { header: t('users.role'), cell: (r) => <Badge variant={r.role === 'SUPER_ADMIN' ? 'danger' : r.role === 'ADMIN' ? 'warning' : r.role === 'DOMAIN_ADMIN' ? 'info' : 'neutral'}>{te('role', r.role)}</Badge> },
             { header: t('common.status'), cell: (r) => <Badge variant={r.isActive ? 'success' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
             {
               header: t('common.actions'),
@@ -80,7 +81,7 @@ export function Users() {
             <Field label={t('common.name')}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></Field>
             {edit === 'new' && <Field label={t('auth.password')}><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required minLength={12} autoComplete="new-password" /></Field>}
             <Field label={t('users.role')}>
-              <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{roles.map((r) => <option key={r}>{r}</option>)}</Select>
+              <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{roles.map((r) => <option key={r} value={r}>{te('role', r)}</option>)}</Select>
             </Field>
             {isSuper && edit === 'new' && (
               <Field label={t('nav.organizations')}>

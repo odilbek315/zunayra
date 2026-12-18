@@ -64,7 +64,9 @@
     "add": "Add",
     "remove": "Remove",
     "allDomains": "All domains",
-    "allStatuses": "All statuses"
+    "allStatuses": "All statuses",
+    "language": "Language",
+    "mainNav": "Main navigation"
   },
   "confirm": {
     "title": "Delete {{name}}?",
@@ -222,6 +224,64 @@
     "error": "Error",
     "mailcowBackups": "Mailcow backups",
     "notConfigured": "Not configured. Set MAILCOW_BACKUP_STATUS_FILE on the server.",
-    "platformBackups": "Platform database backups"
+    "platformBackups": "Platform database backups",
+    "dayShort": "d",
+    "hourShort": "h"
+  },
+  "enum": {
+    "role": {
+      "SUPER_ADMIN": "Super admin",
+      "ADMIN": "Admin",
+      "DOMAIN_ADMIN": "Domain admin",
+      "VIEWER": "Viewer"
+    },
+    "mailbox": {
+      "ACTIVE": "Active",
+      "DISABLED": "Disabled",
+      "LOGIN_DISABLED": "Login blocked"
+    },
+    "result": {
+      "SUCCESS": "Success",
+      "FAILURE": "Failure"
+    },
+    "backup": {
+      "PENDING": "Pending",
+      "RUNNING": "Running",
+      "SUCCESS": "Success",
+      "FAILED": "Failed"
+    },
+    "sync": {
+      "SYNCED": "Synced",
+      "PENDING": "Pending",
+      "FAILED": "Failed",
+      "ERROR": "Error"
+    },
+    "dns": {
+      "CONFIGURED": "Configured",
+      "MISSING": "Missing",
+      "INVALID": "Invalid",
+      "PENDING": "Pending",
+      "UNKNOWN": "Unknown"
+    },
+    "state": {
+      "ok": "OK",
+      "up": "Up",
+      "running": "Running",
+      "down": "Down",
+      "expired": "Expired",
+      "unreachable": "Unreachable",
+      "exited": "Stopped",
+      "partial": "Partial",
+      "expiring": "Expiring soon",
+      "unavailable": "Unavailable",
+      "missing": "Missing"
+    },
+    "secType": {
+      "auth-failures": "Login failures",
+      "bans": "Bans",
+      "spam": "Spam",
+      "delivery-errors": "Delivery errors",
+      "ratelimited": "Rate limited"
+    }
   }
 }

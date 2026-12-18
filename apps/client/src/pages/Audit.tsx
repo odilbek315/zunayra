@@ -4,6 +4,7 @@ import { DataTable } from '../components/DataTable';
 import { PageState } from '../components/PageState';
 import { Badge, Field, GlassCard, Input, PageHeader, Select } from '../components/ui';
 import { usePaged } from '../lib/query';
+import { te } from '../lib/format';
 
 interface Log {
   id: string; createdAt: string; actorEmail: string; action: string; entityType: string;
@@ -27,8 +28,8 @@ export function Audit() {
         <Field label={t('ops.result')}>
           <Select value={result} onChange={(e) => setResult(e.target.value)}>
             <option value="">{t('ops.allResults')}</option>
-            <option value="SUCCESS">SUCCESS</option>
-            <option value="FAILURE">FAILURE</option>
+            <option value="SUCCESS">{te('result', 'SUCCESS')}</option>
+            <option value="FAILURE">{te('result', 'FAILURE')}</option>
           </Select>
         </Field>
         <Field label={t('ops.from')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
@@ -43,7 +44,7 @@ export function Audit() {
             { header: t('ops.actor'), cell: (r) => r.actorEmail },
             { header: t('ops.action'), cell: (r) => r.action },
             { header: t('ops.entity'), cell: (r) => r.entityType },
-            { header: t('ops.result'), cell: (r) => <Badge variant={r.result === 'SUCCESS' ? 'success' : 'danger'}>{r.result}</Badge> },
+            { header: t('ops.result'), cell: (r) => <Badge variant={r.result === 'SUCCESS' ? 'success' : 'danger'}>{te('result', r.result)}</Badge> },
             { header: t('ops.ip'), cell: (r) => r.ip ?? '—' },
           ]}
         />

@@ -1,5 +1,7 @@
 {
-  "app": { "name": "Zunayra" },
+  "app": {
+    "name": "Zunayra"
+  },
   "nav": {
     "dashboard": "Boshqaruv paneli",
     "organizations": "Tashkilotlar",
@@ -62,7 +64,9 @@
     "add": "Qo'shish",
     "remove": "Olib tashlash",
     "allDomains": "Barcha domenlar",
-    "allStatuses": "Barcha holatlar"
+    "allStatuses": "Barcha holatlar",
+    "language": "Til",
+    "mainNav": "Asosiy navigatsiya"
   },
   "confirm": {
     "title": "{{name}} o'chirilsinmi?",
@@ -82,7 +86,9 @@
     "deferred": "{{n}} ta kechiktirilgan",
     "traffic": "Email trafigi, so'nggi 24 soat"
   },
-  "org": { "add": "Tashkilot qo'shish" },
+  "org": {
+    "add": "Tashkilot qo'shish"
+  },
   "users": {
     "add": "Foydalanuvchi qo'shish",
     "role": "Rol",
@@ -218,6 +224,64 @@
     "error": "Xatolik",
     "mailcowBackups": "Mailcow zaxira nusxalari",
     "notConfigured": "Sozlanmagan. Serverda MAILCOW_BACKUP_STATUS_FILE ni belgilang.",
-    "platformBackups": "Platforma ma'lumotlar bazasi zaxira nusxalari"
+    "platformBackups": "Platforma ma'lumotlar bazasi zaxira nusxalari",
+    "dayShort": "k",
+    "hourShort": "s"
+  },
+  "enum": {
+    "role": {
+      "SUPER_ADMIN": "Super admin",
+      "ADMIN": "Admin",
+      "DOMAIN_ADMIN": "Domen admini",
+      "VIEWER": "Kuzatuvchi"
+    },
+    "mailbox": {
+      "ACTIVE": "Faol",
+      "DISABLED": "O'chirilgan",
+      "LOGIN_DISABLED": "Kirish bloklangan"
+    },
+    "result": {
+      "SUCCESS": "Muvaffaqiyatli",
+      "FAILURE": "Muvaffaqiyatsiz"
+    },
+    "backup": {
+      "PENDING": "Kutilmoqda",
+      "RUNNING": "Bajarilmoqda",
+      "SUCCESS": "Muvaffaqiyatli",
+      "FAILED": "Xatolik"
+    },
+    "sync": {
+      "SYNCED": "Sinxronlangan",
+      "PENDING": "Kutilmoqda",
+      "FAILED": "Xatolik",
+      "ERROR": "Xatolik"
+    },
+    "dns": {
+      "CONFIGURED": "Sozlangan",
+      "MISSING": "Topilmadi",
+      "INVALID": "Noto'g'ri",
+      "PENDING": "Kutilmoqda",
+      "UNKNOWN": "Noma'lum"
+    },
+    "state": {
+      "ok": "Yaxshi",
+      "up": "Ishlayapti",
+      "running": "Ishlayapti",
+      "down": "Ishlamayapti",
+      "expired": "Muddati tugagan",
+      "unreachable": "Yetib bo'lmaydi",
+      "exited": "To'xtatilgan",
+      "partial": "Qisman",
+      "expiring": "Tez orada tugaydi",
+      "unavailable": "Mavjud emas",
+      "missing": "Topilmadi"
+    },
+    "secType": {
+      "auth-failures": "Kirish xatolari",
+      "bans": "Bloklashlar",
+      "spam": "Spam",
+      "delivery-errors": "Yetkazish xatolari",
+      "ratelimited": "Tezlik cheklovi"
+    }
   }
 }

@@ -26,7 +26,7 @@ export function PageState({ loading, error, empty, emptyText, onRetry, children 
     );
   if (error) {
     const unavailable = error instanceof ApiError && error.code === 'MAILCOW_UNAVAILABLE';
-    const msg = unavailable ? 'Mail server unreachable' : error instanceof Error ? error.message : t('common.error');
+    const msg = unavailable ? t('dashboard.unreachable') : error instanceof Error ? error.message : t('common.error');
     return (
       <GlassCard role="alert" className="mx-auto max-w-md text-center">
         <CircleAlert className="mx-auto mb-2 text-destructive" size={28} aria-hidden="true" />

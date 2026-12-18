@@ -10,7 +10,7 @@ import { ExternalLink, KeyRound, Lock, Pencil, Plus, Power, Trash2 } from 'lucid
 import { Badge, type BadgeVariant, Button, Field, FormActions, GlassCard, Input, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { formatBytes } from '../lib/format';
+import { formatBytes, formatDateTime, te } from '../lib/format';
 import { can, del, useAct, useDomainOptions, usePaged } from '../lib/query';
 
 type Status = 'ACTIVE' | 'DISABLED' | 'LOGIN_DISABLED';
@@ -143,7 +143,7 @@ export function Mailboxes() {
         </Select>
         <Select className="max-w-48" aria-label={t('common.status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="">{t('common.allStatuses')}</option>
-          {['ACTIVE', 'DISABLED', 'LOGIN_DISABLED'].map((s) => <option key={s}>{s}</option>)}
+          {['ACTIVE', 'DISABLED', 'LOGIN_DISABLED'].map((s) => <option key={s} value={s}>{te('mailbox', s)}</option>)}
         </Select>
       </div>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
@@ -153,7 +153,7 @@ export function Mailboxes() {
             { header: t('mailboxes.address'), cell: (r) => <Link className="font-medium text-primary hover:underline" to={`/mailboxes/${r.id}`}>{r.address}</Link> },
             { header: t('mailboxes.displayName'), cell: (r) => r.displayName },
             { header: t('mailboxes.usage'), cell: (r) => <UsageBar used={r.usedBytes} quotaMiB={r.quotaMiB} label={r.address} /> },
-            { header: t('common.status'), cell: (r) => <Badge variant={TONE[r.status]}>{r.status}</Badge> },
+            { header: t('common.status'), cell: (r) => <Badge variant={TONE[r.status]}>{te('mailbox', r.status)}</Badge> },
             { header: t('common.actions'), cell: (r) => write ? <Actions m={r} run={run} onEdit={() => setEdit(r)} onReset={() => setReset(r)} onDelete={() => setRemoving(r)} /> : null },
           ]}
         />
@@ -186,7 +186,7 @@ export function MailboxDetail() {
   const [removing, setRemoving] = useState(false);
   const m = q.data;
   const pct = m ? Math.min(100, Math.round((Number(m.usedBytes) / (m.quotaMiB * 1024 * 1024)) * 100)) : 0;
-  const fmt = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : '—');
+  const fmt = (v: string | null | undefined) => formatDateTime(v);
   return (
     <div>
       <PageHeader title={m?.address ?? t('nav.mailboxes')}>
@@ -205,7 +205,7 @@ export function MailboxDetail() {
             </GlassCard>
             <GlassCard><dl className="grid grid-cols-2 gap-3 text-sm">
               <dt className="text-muted-foreground">{t('mailboxes.displayName')}</dt><dd>{m.displayName}</dd>
-              <dt className="text-muted-foreground">{t('common.status')}</dt><dd><Badge variant={TONE[m.status]}>{m.status}</Badge></dd>
+              <dt className="text-muted-foreground">{t('common.status')}</dt><dd><Badge variant={TONE[m.status]}>{te('mailbox', m.status)}</Badge></dd>
               <dt className="text-muted-foreground">{t('mailboxes.messages')}</dt><dd>{m.messageCount}</dd>
               <dt className="text-muted-foreground">{t('mailboxes.lastLogins')} IMAP</dt><dd>{fmt(m.lastLogin?.imap)}</dd>
               <dt className="text-muted-foreground">{t('mailboxes.lastLogins')} SMTP</dt><dd>{fmt(m.lastLogin?.smtp)}</dd>

@@ -5,8 +5,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
-import { LANG_KEY, LANGS } from '../i18n';
+import { te } from '../lib/format';
 import { type Role, useAuth } from '../lib/auth';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeToggle } from './theme';
 import { Button, cx } from './ui';
 
@@ -32,36 +33,6 @@ export const NAV: NavItem[] = [
   { path: '/settings', key: 'settings', icon: Settings, roles: ['SUPER_ADMIN'] },
 ];
 export const visibleNav = (role: Role) => NAV.filter((n) => !n.roles || n.roles.includes(role));
-
-export function LangSwitcher() {
-  const { i18n } = useTranslation();
-  const cur = i18n.resolvedLanguage ?? 'en';
-  return (
-    <div role="group" aria-label="Language" className="glass-field flex rounded-control p-0.5">
-      {LANGS.map((l) => (
-        <button
-          key={l}
-          type="button"
-          aria-pressed={cur === l}
-          onClick={() => {
-            void i18n.changeLanguage(l);
-            try {
-              localStorage.setItem(LANG_KEY, l);
-            } catch {
-              /* ignore */
-            }
-          }}
-          className={cx(
-            'focus-ring cursor-pointer rounded-[0.6rem] px-2.5 py-1 text-xs font-semibold transition',
-            cur === l ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {l.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function UserMenu() {
   const { user, logout } = useAuth();
@@ -99,7 +70,7 @@ function UserMenu() {
         <div role="menu" className="glass-strong absolute right-0 top-full z-50 mt-2 w-56 rounded-control p-2">
           <div className="px-2 py-1.5">
             <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="text-xs text-muted-foreground">{user.role}</p>
+            <p className="text-xs text-muted-foreground">{te('role', user.role)}</p>
           </div>
           <Button role="menuitem" variant="ghost" className="w-full justify-start" onClick={() => void logout()}>
             <LogOut size={14} aria-hidden="true" />
@@ -136,7 +107,7 @@ export function Layout() {
             <X size={18} aria-hidden="true" />
           </Button>
         </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="Main">
+        <nav className="flex-1 space-y-1 overflow-y-auto" aria-label={t('common.mainNav')}>
           {visibleNav(user.role).map(({ path, key, icon: Icon }) => (
             <NavLink
               key={path}
@@ -165,7 +136,7 @@ export function Layout() {
             <div className="hidden text-sm font-medium text-muted-foreground md:block">{organization?.name}</div>
           </div>
           <div className="flex items-center gap-2">
-            <LangSwitcher />
+            <LanguageSwitcher />
             <ThemeToggle />
             <UserMenu />
           </div>

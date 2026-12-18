@@ -12,6 +12,7 @@ import { Badge, Button, Field, FormActions, GlassCard, Input, PageHeader, Select
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { type Domain, can, del, useAct, usePaged } from '../lib/query';
+import { te } from '../lib/format';
 
 const QUOTA_KEYS = ['maxMailboxes', 'maxAliases', 'totalQuotaMiB', 'defaultMailboxQuotaMiB', 'maxMailboxQuotaMiB'] as const;
 const DEFAULTS = { maxMailboxes: 50, maxAliases: 400, totalQuotaMiB: 10240, defaultMailboxQuotaMiB: 1024, maxMailboxQuotaMiB: 5120 };
@@ -74,7 +75,7 @@ export function Domains() {
             { header: t('common.status'), cell: (r) => <Badge variant={r.isActive ? 'success' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
             { header: t('nav.mailboxes'), cell: (r) => `${r.mailboxCount} / ${r.maxMailboxes}` },
             { header: t('nav.aliases'), cell: (r) => `${r.aliasCount} / ${r.maxAliases}` },
-            { header: t('domains.sync'), cell: (r) => <Badge variant={r.syncStatus === 'SYNCED' ? 'success' : 'warning'}>{r.syncStatus}</Badge> },
+            { header: t('domains.sync'), cell: (r) => <Badge variant={r.syncStatus === 'SYNCED' ? 'success' : 'warning'}>{te('sync', r.syncStatus)}</Badge> },
             {
               header: t('common.actions'),
               cell: (r) =>
@@ -150,7 +151,7 @@ function DnsTab({ id }: { id: string }) {
                     <td className="px-4 py-3 font-mono text-xs">{r.type}{r.priority !== undefined ? ` (${r.priority})` : ''}</td>
                     <td className="px-4 py-3"><div className="flex items-start gap-1"><span className="break-all">{r.name}</span><CopyButton text={r.name} /></div></td>
                     <td className="px-4 py-3"><div className="flex items-start gap-1"><span className="max-w-md break-all font-mono text-xs">{r.value}</span><CopyButton text={r.value} /></div></td>
-                    <td className="px-4 py-3">{s ? <span title={s.message}><Badge variant={TONE[s.status]}>{s.status}</Badge></span> : '—'}</td>
+                    <td className="px-4 py-3">{s ? <span title={s.message}><Badge variant={TONE[s.status]}>{te('dns', s.status)}</Badge></span> : '—'}</td>
                   </tr>
                 );
               })}

@@ -7,7 +7,7 @@ import { PageState } from '../components/PageState';
 import { Badge, type BadgeVariant, GlassCard, PageHeader, StatCard } from '../components/ui';
 import { api } from '../lib/api';
 import { axisProps, c, gridProps, legendProps, SERIES, tooltipProps } from '../lib/chartTheme';
-import { formatBytes } from '../lib/format';
+import { formatBytes, te } from '../lib/format';
 
 interface Totals { sent: number; received: number; spam: number; rejected: number }
 interface Overview {
@@ -64,7 +64,7 @@ export function Dashboard() {
                   {svc.data.groups.map((g) => (
                     <div key={g.group} className="glass-field flex items-center justify-between gap-2 rounded-control px-3 py-2.5 text-sm">
                       <span className="truncate font-medium">{g.group}</span>
-                      <Badge variant={statusVariant(g.status)}>{g.status}</Badge>
+                      <Badge variant={statusVariant(g.status)}>{te('state', g.status)}</Badge>
                     </div>
                   ))}
                 </div>
@@ -95,7 +95,7 @@ export function Dashboard() {
                         <Tooltip {...tooltipProps} />
                         <Legend {...legendProps} />
                         {(Object.keys(SERIES) as (keyof typeof SERIES)[]).map((k) => (
-                          <Area key={k} type="monotone" dataKey={k} stroke={SERIES[k]} strokeWidth={2} fill={`url(#dash-${k})`} />
+                          <Area key={k} type="monotone" dataKey={k} name={t(`ops.${k}`)} stroke={SERIES[k]} strokeWidth={2} fill={`url(#dash-${k})`} />
                         ))}
                       </AreaChart>
                     </ResponsiveContainer>

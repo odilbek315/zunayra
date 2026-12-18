@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PageState } from '../components/PageState';
 import { Badge, GlassCard, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
+import { formatDateTime, te } from '../lib/format';
 
 const TYPES = ['auth-failures', 'bans', 'spam', 'delivery-errors', 'ratelimited'];
 interface Events { events: { time: string; type: string; source: string; message: string }[]; partial: boolean }
@@ -50,7 +51,7 @@ export function Security() {
           <h2 className="font-display text-lg font-semibold">{t('ops.events')}</h2>
           <Select className="max-w-xs" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('ops.type')}>
             <option value="">{t('ops.allTypes')}</option>
-            {TYPES.map((x) => <option key={x} value={x}>{x}</option>)}
+            {TYPES.map((x) => <option key={x} value={x}>{te('secType', x)}</option>)}
           </Select>
         </div>
         <PageState loading={ev.isLoading} error={ev.error} empty={!!ev.data && ev.data.events.length === 0} onRetry={() => ev.refetch()}>
@@ -61,8 +62,8 @@ export function Security() {
               <tbody>
                 {ev.data?.events.map((e, i) => (
                   <tr key={i} className="border-t border-border/50 align-top">
-                    <td className="whitespace-nowrap px-3 py-2">{e.time.slice(0, 19).replace('T', ' ')}</td>
-                    <td className="px-3 py-2"><Badge variant={e.type === 'auth-failures' || e.type === 'bans' ? 'danger' : e.type === 'spam' || e.type === 'ratelimited' ? 'warning' : 'info'}>{e.type}</Badge></td>
+                    <td className="whitespace-nowrap px-3 py-2">{formatDateTime(e.time)}</td>
+                    <td className="px-3 py-2"><Badge variant={e.type === 'auth-failures' || e.type === 'bans' ? 'danger' : e.type === 'spam' || e.type === 'ratelimited' ? 'warning' : 'info'}>{te('secType', e.type)}</Badge></td>
                     <td className="px-3 py-2">{e.source}</td>
                     <td className="break-all px-3 py-2">{e.message}</td>
                   </tr>

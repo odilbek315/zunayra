@@ -1,10 +1,11 @@
+import i18n from '../i18n';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageState } from '../components/PageState';
 import { Badge, type BadgeVariant, Button, GlassCard, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
-import { formatBytes } from '../lib/format';
+import { formatBytes, formatDate, formatDateTime, te } from '../lib/format';
 
 interface Health { api: string; database: string; mailcow: { state: string; version: string | null } }
 interface Services { services: { name: string; state: string; startedAt: string | null; group: string }[]; groups: { group: string; status: string }[] }
@@ -17,7 +18,7 @@ interface Tls { validTo: string | null; daysRemaining: number | null; issuer: st
 const variant = (s: string): BadgeVariant =>
   ['ok', 'up', 'running'].includes(s) ? 'success' : ['down', 'expired', 'unreachable', 'exited'].includes(s) ? 'danger' : ['partial', 'expiring'].includes(s) ? 'warning' : 'neutral';
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toFixed(0)}%`);
-const uptime = (s: number | null | undefined) => (s == null ? '—' : `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`);
+const uptime = (s: number | null | undefined) => (s == null ? '—' : `${Math.floor(s / 86400)}${i18n.t('ops.dayShort')} ${Math.floor((s % 86400) / 3600)}${i18n.t('ops.hourShort')}`);
 
 const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
   <div className="flex items-center justify-between gap-4 py-1.5 text-sm"><span className="text-muted-foreground">{k}</span><span className="font-medium">{v}</span></div>
@@ -58,9 +59,9 @@ export function Monitoring() {
           <PageState loading={health.isLoading} error={health.error} onRetry={() => health.refetch()}>
             {h && (
               <>
-                <Row k={t('ops.api')} v={<Badge variant={variant(h.api)}>{h.api}</Badge>} />
-                <Row k={t('ops.database')} v={<Badge variant={variant(h.database)}>{h.database}</Badge>} />
-                <Row k={t('ops.mailcow')} v={<Badge variant={variant(h.mailcow.state)}>{h.mailcow.state}</Badge>} />
+                <Row k={t('ops.api')} v={<Badge variant={variant(h.api)}>{te('state', h.api)}</Badge>} />
+                <Row k={t('ops.database')} v={<Badge variant={variant(h.database)}>{te('state', h.database)}</Badge>} />
+                <Row k={t('ops.mailcow')} v={<Badge variant={variant(h.mailcow.state)}>{te('state', h.mailcow.state)}</Badge>} />
                 <Row k={t('ops.version')} v={h.mailcow.version ?? '—'} />
               </>
             )}
@@ -70,8 +71,8 @@ export function Monitoring() {
           <PageState loading={tls.isLoading} error={tls.error} onRetry={() => tls.refetch()}>
             {tls.data && (
               <>
-                <Row k={t('common.status')} v={<Badge variant={variant(tls.data.status)}>{tls.data.status}</Badge>} />
-                <Row k={t('ops.validTo')} v={tls.data.validTo?.slice(0, 10) ?? '—'} />
+                <Row k={t('common.status')} v={<Badge variant={variant(tls.data.status)}>{te('state', tls.data.status)}</Badge>} />
+                <Row k={t('ops.validTo')} v={formatDate(tls.data.validTo)} />
                 <Row k={t('ops.daysLeft')} v={tls.data.daysRemaining ?? '—'} />
                 <Row k={t('ops.issuer')} v={tls.data.issuer ?? '—'} />
               </>
@@ -102,7 +103,7 @@ export function Monitoring() {
                   {svc.data.groups.map((g) => (
                     <div key={g.group} className="glass-field flex items-center justify-between gap-2 rounded-control px-3 py-2.5 text-sm">
                       <span className="truncate font-medium">{g.group}</span>
-                      <Badge variant={variant(g.status)}>{g.status}</Badge>
+                      <Badge variant={variant(g.status)}>{te('state', g.status)}</Badge>
                     </div>
                   ))}
                 </div>
@@ -111,9 +112,9 @@ export function Monitoring() {
                     <div key={s.name} className="glass-field rounded-control px-3 py-2.5 text-sm">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate font-medium">{s.name}</span>
-                        <Badge variant={variant(s.state)}>{s.state}</Badge>
+                        <Badge variant={variant(s.state)}>{te('state', s.state)}</Badge>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{t('ops.started')}: {s.startedAt?.slice(0, 16).replace('T', ' ') ?? '—'}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{t('ops.started')}: {formatDateTime(s.startedAt)}</p>
                     </div>
                   ))}
                 </div>

@@ -6,7 +6,7 @@ import { PageState } from '../components/PageState';
 import { useToast } from '../components/toast';
 import { Badge, Button, GlassCard, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
-import { formatBytes } from '../lib/format';
+import { formatBytes, formatDateTime, te } from '../lib/format';
 import { useAct, usePaged } from '../lib/query';
 
 interface Backup {
@@ -40,11 +40,11 @@ export function Backups() {
           <DataTable
             rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} rowKey={(r) => r.id}
             columns={[
-              { header: t('ops.time'), cell: (r) => (r.startedAt ?? r.createdAt).slice(0, 19).replace('T', ' ') },
-              { header: t('common.status'), cell: (r) => <Badge variant={r.status === 'SUCCESS' ? 'success' : r.status === 'FAILED' ? 'danger' : 'warning'}>{r.status}</Badge> },
+              { header: t('ops.time'), cell: (r) => formatDateTime(r.startedAt ?? r.createdAt) },
+              { header: t('common.status'), cell: (r) => <Badge variant={r.status === 'SUCCESS' ? 'success' : r.status === 'FAILED' ? 'danger' : 'warning'}>{te('backup', r.status)}</Badge> },
               { header: t('ops.size'), cell: (r) => formatBytes(r.sizeBytes) },
               { header: t('ops.checksum'), cell: (r) => <span title={r.sha256 ?? ''}>{r.sha256?.slice(0, 12) ?? '—'}</span> },
-              { header: t('ops.verifiedAt'), cell: (r) => r.integrityVerifiedAt?.slice(0, 16).replace('T', ' ') ?? '—' },
+              { header: t('ops.verifiedAt'), cell: (r) => formatDateTime(r.integrityVerifiedAt) },
               { header: t('ops.error'), cell: (r) => <span className="text-destructive">{r.error ?? ''}</span> },
               { header: t('common.actions'), cell: (r) => (r.status === 'SUCCESS' ? <Button variant="secondary" size="sm" onClick={() => verify(r.id)}>{t('ops.verify')}</Button> : null) },
             ]}
