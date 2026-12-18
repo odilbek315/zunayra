@@ -34,7 +34,7 @@ test('admin flow: login, domain, mailbox, DNS check, monitoring', async ({ page 
   await page.goto('/domains');
   await page.getByPlaceholder('Search…').fill(domain);
   await page.getByRole('link', { name: domain }).click();
-  await page.getByRole('button', { name: 'DNS' }).click();
+  await page.getByRole('tab', { name: 'DNS' }).click();
   await page.getByRole('button', { name: /check/i }).click();
   await expect(page.locator('tbody td span[title] >> nth=0')).toBeVisible({ timeout: 60_000 });
 

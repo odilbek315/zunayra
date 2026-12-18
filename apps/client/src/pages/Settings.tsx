@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, PageHeader } from '../components/Modal';
 import { PageState } from '../components/PageState';
 import { useToast } from '../components/toast';
-import { Button, Field, Input } from '../components/ui';
+import { Badge, Button, Field, GlassCard, Input, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAct } from '../lib/query';
@@ -16,10 +15,10 @@ interface Settings {
 interface Session { id: string; userAgent: string | null; ip: string | null; createdAt: string; expiresAt: string; current: boolean }
 
 const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
-  <div className="flex justify-between gap-4 py-1 text-sm"><span className="text-muted-foreground">{k}</span><span className="break-all text-right">{v}</span></div>
+  <div className="flex justify-between gap-4 py-1.5 text-sm"><span className="text-muted-foreground">{k}</span><span className="break-all text-right">{v}</span></div>
 );
 const Box = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="rounded-lg border border-border bg-card p-4"><h2 className="mb-2 font-medium">{title}</h2>{children}</section>
+  <GlassCard title={title}>{children}</GlassCard>
 );
 
 export function SettingsPage() {
@@ -51,7 +50,7 @@ export function SettingsPage() {
         <Box title={t('ops.profile')}>
           <Row k={t('common.name')} v={user?.name} />
           <Row k={t('ops.email')} v={user?.email} />
-          <Row k={t('ops.role')} v={user?.role} />
+          <Row k={t('ops.role')} v={user?.role ? <Badge variant={user.role === 'SUPER_ADMIN' ? 'danger' : user.role === 'ADMIN' ? 'warning' : user.role === 'DOMAIN_ADMIN' ? 'info' : 'neutral'}>{user.role}</Badge> : null} />
         </Box>
         <Box title={t('ops.changePassword')}>
           <form onSubmit={changePw} className="space-y-3">
@@ -66,25 +65,25 @@ export function SettingsPage() {
               <>
                 <Row k={t('ops.hostname')} v={s.mailHostname} />
                 <Row k={t('ops.baseUrl')} v={s.mailcow.baseUrl} />
-                <Row k={t('ops.connection')} v={<Badge tone={s.mailcow.connection.state === 'up' ? 'ok' : 'neutral'}>{s.mailcow.connection.state}</Badge>} />
+                <Row k={t('ops.connection')} v={<Badge variant={s.mailcow.connection.state === 'up' ? 'success' : 'neutral'}>{s.mailcow.connection.state}</Badge>} />
                 <Row k={t('ops.serverIp')} v={s.serverIpv4 ?? '—'} />
                 <Row k={t('ops.cors')} v={s.corsOrigins.join(', ') || '—'} />
-                <Row k={t('ops.webmail')} v={<a className="text-primary underline" href={s.webmailUrl} target="_blank" rel="noreferrer">{t('ops.openWebmail')}</a>} />
+                <Row k={t('ops.webmail')} v={<a className="focus-ring rounded-control text-primary underline" href={s.webmailUrl} target="_blank" rel="noreferrer">{t('ops.openWebmail')}</a>} />
               </>
             )}
           </PageState>
         </Box>
         <Box title={t('ops.sessions')}>
           <PageState loading={ses.isLoading} error={ses.error} empty={!!ses.data && ses.data.items.length === 0} onRetry={() => ses.refetch()}>
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/50">
               {ses.data?.items.map((x) => (
                 <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0">
-                    <div className="truncate">{x.userAgent ?? '—'} {x.current && <Badge tone="ok">{t('ops.current')}</Badge>}</div>
+                    <div className="truncate">{x.userAgent ?? '—'} {x.current && <Badge variant="success">{t('ops.current')}</Badge>}</div>
                     <div className="text-xs text-muted-foreground">{x.ip ?? '—'} · {x.createdAt.slice(0, 16).replace('T', ' ')}</div>
                   </div>
                   {!x.current && (
-                    <Button variant="outline" disabled={busy} onClick={() => run(() => api(`/api/auth/sessions/${x.id}`, { method: 'DELETE' }), t('ops.revoked'))}>{t('ops.revoke')}</Button>
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(() => api(`/api/auth/sessions/${x.id}`, { method: 'DELETE' }), t('ops.revoked'))}>{t('ops.revoke')}</Button>
                   )}
                 </li>
               ))}

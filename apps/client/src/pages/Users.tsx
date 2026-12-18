@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { Badge, FormActions, Modal, PageHeader, Select } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Button, Field, Input } from '../components/ui';
+import { Badge, Button, Field, FormActions, GlassCard, Input, PageHeader, Select } from '../components/ui';
 import { api, type Page } from '../lib/api';
 import { type Role, useAuth } from '../lib/auth';
 import { del, useAct, useDomainOptions, usePaged } from '../lib/query';
@@ -34,31 +35,33 @@ export function Users() {
   return (
     <div>
       <PageHeader title={t('nav.users')}>
-        <Button onClick={() => open('new')}>{t('users.add')}</Button>
+        <Button onClick={() => open('new')}><Plus size={16} aria-hidden="true" />{t('users.add')}</Button>
       </PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
+        <GlassCard flush>
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
             { header: t('auth.email'), cell: (r) => r.email },
             { header: t('common.name'), cell: (r) => r.name },
-            { header: t('users.role'), cell: (r) => r.role },
-            { header: t('common.status'), cell: (r) => <Badge tone={r.isActive ? 'ok' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
+            { header: t('users.role'), cell: (r) => <Badge variant={r.role === 'SUPER_ADMIN' ? 'danger' : r.role === 'ADMIN' ? 'warning' : r.role === 'DOMAIN_ADMIN' ? 'info' : 'neutral'}>{r.role}</Badge> },
+            { header: t('common.status'), cell: (r) => <Badge variant={r.isActive ? 'success' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
             {
               header: t('common.actions'),
               cell: (r) =>
                 manageable(r) ? (
                   <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => open(r)}>{t('common.edit')}</Button>
-                    <Button variant="outline" onClick={() => run(() => api(`/api/users/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}>
+                    <Button variant="secondary" size="sm" onClick={() => open(r)}>{t('common.edit')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => run(() => api(`/api/users/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}>
                       {r.isActive ? t('common.deactivate') : t('common.activate')}
                     </Button>
-                    <Button variant="danger" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
+                    <Button variant="danger" size="sm" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
                   </div>
                 ) : null,
             },
           ]}
         />
+        </GlassCard>
       </PageState>
       {edit && (
         <Modal title={edit === 'new' ? t('users.add') : t('common.edit')} onClose={() => setEdit(null)}>

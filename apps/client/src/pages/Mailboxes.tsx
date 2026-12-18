@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { Badge, FormActions, Modal, PageHeader, Select } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Button, Field, Input } from '../components/ui';
+import { ExternalLink, KeyRound, Lock, Pencil, Plus, Power, Trash2 } from 'lucide-react';
+import { Badge, type BadgeVariant, Button, Field, FormActions, GlassCard, Input, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatBytes } from '../lib/format';
@@ -22,7 +23,19 @@ interface Detail extends Mailbox {
   lastLogin: { imap: string | null; smtp: string | null; sogo: string | null } | null;
   webmailUrl: string;
 }
-const TONE = { ACTIVE: 'ok', DISABLED: 'bad', LOGIN_DISABLED: 'warn' } as const;
+const TONE: Record<Status, BadgeVariant> = { ACTIVE: 'success', DISABLED: 'danger', LOGIN_DISABLED: 'warning' };
+
+function UsageBar({ used, quotaMiB, label }: { used: string; quotaMiB: number; label?: string }) {
+  const pct = quotaMiB > 0 ? Math.min(100, Math.round((Number(used) / (quotaMiB * 1024 * 1024)) * 100)) : 0;
+  return (
+    <div className="min-w-40">
+      <div className="mb-1 flex justify-between gap-2 text-xs text-muted-foreground"><span>{formatBytes(used)} / {quotaMiB} MB</span><span>{pct}%</span></div>
+      <div className="h-2 overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full rounded-full ${pct >= 90 ? 'bg-destructive' : pct >= 75 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
 
 function MailboxForm({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: () => void }) {
   const { t } = useTranslation();
@@ -91,17 +104,17 @@ function Actions({ m, run, onEdit, onReset, onDelete }: { m: Mailbox; run: Retur
   const post = (p: string) => run(() => api(`/api/mailboxes/${m.id}/${p}`, { method: 'POST' }));
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" onClick={onEdit}>{t('common.edit')}</Button>
-      <Button variant="outline" onClick={onReset}>{t('mailboxes.resetPassword')}</Button>
+      <Button variant="secondary" size="sm" onClick={onEdit}><Pencil size={14} aria-hidden="true" />{t('common.edit')}</Button>
+      <Button variant="secondary" size="sm" onClick={onReset}><KeyRound size={14} aria-hidden="true" />{t('mailboxes.resetPassword')}</Button>
       {m.status === 'ACTIVE' ? (
         <>
-          <Button variant="outline" onClick={() => post('block-login')}>{t('mailboxes.blockLogin')}</Button>
-          <Button variant="outline" onClick={() => post('disable')}>{t('common.deactivate')}</Button>
+          <Button variant="secondary" size="sm" onClick={() => post('block-login')}><Lock size={14} aria-hidden="true" />{t('mailboxes.blockLogin')}</Button>
+          <Button variant="secondary" size="sm" onClick={() => post('disable')}><Power size={14} aria-hidden="true" />{t('common.deactivate')}</Button>
         </>
       ) : (
-        <Button variant="outline" onClick={() => post('enable')}>{t('common.activate')}</Button>
+        <Button variant="secondary" size="sm" onClick={() => post('enable')}><Power size={14} aria-hidden="true" />{t('common.activate')}</Button>
       )}
-      <Button variant="danger" onClick={onDelete}>{t('common.delete')}</Button>
+      <Button variant="danger" size="sm" onClick={onDelete}><Trash2 size={14} aria-hidden="true" />{t('common.delete')}</Button>
     </div>
   );
 }
@@ -121,9 +134,9 @@ export function Mailboxes() {
   return (
     <div>
       <PageHeader title={t('nav.mailboxes')}>
-        {write && <Button onClick={() => setEdit('new')}>{t('mailboxes.add')}</Button>}
+        {write && <Button onClick={() => setEdit('new')}><Plus size={16} aria-hidden="true" />{t('mailboxes.add')}</Button>}
       </PageHeader>
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         <Select className="max-w-48" aria-label={t('nav.domains')} value={domainId} onChange={(e) => { setDomainId(e.target.value); setPage(1); }}>
           <option value="">{t('common.allDomains')}</option>
           {domains.data?.items.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -137,10 +150,10 @@ export function Mailboxes() {
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
-            { header: t('mailboxes.address'), cell: (r) => <Link className="text-primary underline" to={`/mailboxes/${r.id}`}>{r.address}</Link> },
+            { header: t('mailboxes.address'), cell: (r) => <Link className="font-medium text-primary hover:underline" to={`/mailboxes/${r.id}`}>{r.address}</Link> },
             { header: t('mailboxes.displayName'), cell: (r) => r.displayName },
-            { header: t('mailboxes.usage'), cell: (r) => `${formatBytes(r.usedBytes)} / ${r.quotaMiB} MB` },
-            { header: t('common.status'), cell: (r) => <Badge tone={TONE[r.status]}>{r.status}</Badge> },
+            { header: t('mailboxes.usage'), cell: (r) => <UsageBar used={r.usedBytes} quotaMiB={r.quotaMiB} label={r.address} /> },
+            { header: t('common.status'), cell: (r) => <Badge variant={TONE[r.status]}>{r.status}</Badge> },
             { header: t('common.actions'), cell: (r) => write ? <Actions m={r} run={run} onEdit={() => setEdit(r)} onReset={() => setReset(r)} onDelete={() => setRemoving(r)} /> : null },
           ]}
         />
@@ -177,27 +190,27 @@ export function MailboxDetail() {
   return (
     <div>
       <PageHeader title={m?.address ?? t('nav.mailboxes')}>
-        <Link to="/mailboxes"><Button variant="outline">{t('common.back')}</Button></Link>
-        {webmail.data?.url && <a href={webmail.data.url} target="_blank" rel="noreferrer"><Button>{t('mailboxes.openWebmail')}</Button></a>}
+        <Link to="/mailboxes"><Button variant="secondary">{t('common.back')}</Button></Link>
+        {webmail.data?.url && <a href={webmail.data.url} target="_blank" rel="noreferrer"><Button><ExternalLink size={16} aria-hidden="true" />{t('mailboxes.openWebmail')}</Button></a>}
       </PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
         {m && (
-          <div className="max-w-xl space-y-4">
-            {m.mailcowStatus !== 'ok' && <p className="text-sm text-destructive">{m.mailcowStatus === 'unavailable' ? t('dashboard.unreachable') : t('mailboxes.missingInMailcow')}</p>}
-            <div>
-              <div className="mb-1 flex justify-between text-sm"><span>{t('mailboxes.usage')}</span><span>{formatBytes(m.usedBytes)} / {m.quotaMiB} MB ({pct}%)</span></div>
-              <div className="h-3 overflow-hidden rounded bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                <div className={`h-full ${pct >= 90 ? 'bg-destructive' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
+          <div className="max-w-2xl space-y-4">
+            {m.mailcowStatus !== 'ok' && <p className="glass rounded-control px-4 py-3 text-sm text-destructive">{m.mailcowStatus === 'unavailable' ? t('dashboard.unreachable') : t('mailboxes.missingInMailcow')}</p>}
+            <GlassCard title={t('mailboxes.usage')}>
+              <div className="mb-2 flex justify-between text-sm"><span>{formatBytes(m.usedBytes)} / {m.quotaMiB} MB</span><span className="font-semibold">{pct}%</span></div>
+              <div className="h-3 overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label={t('mailboxes.usage')} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                <div className={`h-full rounded-full ${pct >= 90 ? 'bg-destructive' : pct >= 75 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
               </div>
-            </div>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
+            </GlassCard>
+            <GlassCard><dl className="grid grid-cols-2 gap-3 text-sm">
               <dt className="text-muted-foreground">{t('mailboxes.displayName')}</dt><dd>{m.displayName}</dd>
-              <dt className="text-muted-foreground">{t('common.status')}</dt><dd><Badge tone={TONE[m.status]}>{m.status}</Badge></dd>
+              <dt className="text-muted-foreground">{t('common.status')}</dt><dd><Badge variant={TONE[m.status]}>{m.status}</Badge></dd>
               <dt className="text-muted-foreground">{t('mailboxes.messages')}</dt><dd>{m.messageCount}</dd>
               <dt className="text-muted-foreground">{t('mailboxes.lastLogins')} IMAP</dt><dd>{fmt(m.lastLogin?.imap)}</dd>
               <dt className="text-muted-foreground">{t('mailboxes.lastLogins')} SMTP</dt><dd>{fmt(m.lastLogin?.smtp)}</dd>
               <dt className="text-muted-foreground">{t('mailboxes.lastLogins')} Webmail</dt><dd>{fmt(m.lastLogin?.sogo)}</dd>
-            </dl>
+            </dl></GlassCard>
             {write && <Actions m={m} run={run} onEdit={() => setEdit(true)} onReset={() => setReset(true)} onDelete={() => setRemoving(true)} />}
           </div>
         )}

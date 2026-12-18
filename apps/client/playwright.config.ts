@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 
 loadEnv({ path: '../server/.env', quiet: true });
 
-const PORT = 5180;
+const PORT = Number(process.env.E2E_PORT ?? 5180);
 const root = '../..';
 
 export default defineConfig({
@@ -15,6 +15,6 @@ export default defineConfig({
   webServer: [
     { command: 'npm run dev:mock', cwd: root, port: 8899, reuseExistingServer: true, timeout: 60_000 },
     { command: 'npm run dev -w @zunayra/server', cwd: root, url: 'http://localhost:4010/api/health', reuseExistingServer: true, timeout: 90_000 },
-    { command: 'npm run dev -w @zunayra/client', cwd: root, env: { CLIENT_PORT: String(PORT) }, url: `http://localhost:${PORT}`, reuseExistingServer: false, timeout: 60_000 },
+    { command: 'npm run dev -w @zunayra/client', cwd: root, env: { CLIENT_PORT: String(PORT) }, url: `http://localhost:${PORT}`, reuseExistingServer: true, timeout: 60_000 },
   ],
 });

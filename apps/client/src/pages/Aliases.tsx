@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { Badge, FormActions, Modal, PageHeader, Select } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Button, Field, Input } from '../components/ui';
+import { ArrowRight, Pencil, Plus, Power, Trash2 } from 'lucide-react';
+import { Badge, Button, Field, FormActions, Input, PageHeader, Select, Textarea } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { can, del, useAct, useDomainOptions, usePaged } from '../lib/query';
@@ -32,14 +33,14 @@ export function Aliases() {
   };
   return (
     <div>
-      <PageHeader title={t('nav.aliases')}>{write && <Button onClick={() => open('new')}>{t('aliases.add')}</Button>}</PageHeader>
+      <PageHeader title={t('nav.aliases')}>{write && <Button onClick={() => open('new')}><Plus size={16} aria-hidden="true" />{t('aliases.add')}</Button>}</PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
-            { header: t('mailboxes.address'), cell: (r) => r.address },
-            { header: t('aliases.goto'), cell: (r) => <span className="break-all">{r.goto.join(', ')}</span> },
-            { header: t('common.status'), cell: (r) => <Badge tone={r.isActive ? 'ok' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
+            { header: t('mailboxes.address'), cell: (r) => <span className="font-medium">{r.address}</span> },
+            { header: t('aliases.goto'), cell: (r) => <div className="flex flex-wrap items-center gap-1.5"><ArrowRight size={14} aria-hidden="true" className="text-muted-foreground" />{r.goto.map((g) => <span key={g} className="glass-field break-all rounded-full px-2.5 py-0.5 text-xs">{g}</span>)}</div> },
+            { header: t('common.status'), cell: (r) => <Badge variant={r.isActive ? 'success' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
             {
               header: t('common.actions'),
               cell: (r) =>
@@ -47,9 +48,9 @@ export function Aliases() {
                   <span className="text-xs text-muted-foreground">{t('aliases.managedByList')}</span>
                 ) : (
                   <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => open(r)}>{t('common.edit')}</Button>
-                    <Button variant="outline" onClick={() => run(() => api(`/api/aliases/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}>{r.isActive ? t('common.deactivate') : t('common.activate')}</Button>
-                    <Button variant="danger" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => open(r)}><Pencil size={14} aria-hidden="true" />{t('common.edit')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => run(() => api(`/api/aliases/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}><Power size={14} aria-hidden="true" />{r.isActive ? t('common.deactivate') : t('common.activate')}</Button>
+                    <Button variant="danger" size="sm" onClick={() => setRemoving(r)}><Trash2 size={14} aria-hidden="true" />{t('common.delete')}</Button>
                   </div>
                 ),
             },
@@ -84,7 +85,7 @@ export function Aliases() {
               </>
             )}
             <Field label={t('aliases.gotoHint')}>
-              <textarea className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" rows={3} value={f.goto} onChange={(e) => setF({ ...f, goto: e.target.value })} required />
+              <Textarea rows={3} value={f.goto} onChange={(e) => setF({ ...f, goto: e.target.value })} required />
             </Field>
             <Field label={t('aliases.comment')}><Input value={f.publicComment} onChange={(e) => setF({ ...f, publicComment: e.target.value })} /></Field>
             <FormActions busy={busy} onCancel={() => setEdit(null)} submitLabel={t('common.save')} />

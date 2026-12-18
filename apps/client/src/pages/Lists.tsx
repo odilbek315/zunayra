@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { FormActions, Modal, PageHeader, Select } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Button, Field, Input } from '../components/ui';
+import { Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { Badge, Button, Field, FormActions, Input, PageHeader, Select, Textarea } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { can, del, useAct, useDomainOptions, usePaged } from '../lib/query';
@@ -33,21 +34,30 @@ export function Lists() {
   };
   return (
     <div>
-      <PageHeader title={t('nav.lists')}>{write && <Button onClick={() => open('new')}>{t('lists.add')}</Button>}</PageHeader>
+      <PageHeader title={t('nav.lists')}>{write && <Button onClick={() => open('new')}><Plus size={16} aria-hidden="true" />{t('lists.add')}</Button>}</PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
-            { header: t('common.name'), cell: (r) => r.name },
+            { header: t('common.name'), cell: (r) => <span className="font-medium">{r.name}</span> },
             { header: t('mailboxes.address'), cell: (r) => r.address },
-            { header: t('lists.members'), cell: (r) => r.memberCount },
+            {
+              header: t('lists.members'),
+              cell: (r) => (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="info">{r.memberCount}</Badge>
+                  {r.members.slice(0, 3).map((m) => <span key={m} className="glass-field break-all rounded-full px-2.5 py-0.5 text-xs">{m}</span>)}
+                  {r.members.length > 3 && <span className="text-xs text-muted-foreground">+{r.members.length - 3}</span>}
+                </div>
+              ),
+            },
             {
               header: t('common.actions'),
               cell: (r) => (
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setMembers(r)}>{t('lists.members')}</Button>
-                  {write && <Button variant="outline" onClick={() => open(r)}>{t('common.edit')}</Button>}
-                  {write && <Button variant="danger" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>}
+                  <Button variant="secondary" size="sm" onClick={() => setMembers(r)}><Users size={14} aria-hidden="true" />{t('lists.members')}</Button>
+                  {write && <Button variant="secondary" size="sm" onClick={() => open(r)}><Pencil size={14} aria-hidden="true" />{t('common.edit')}</Button>}
+                  {write && <Button variant="danger" size="sm" onClick={() => setRemoving(r)}><Trash2 size={14} aria-hidden="true" />{t('common.delete')}</Button>}
                 </div>
               ),
             },
@@ -83,7 +93,7 @@ export function Lists() {
               <>
                 <Field label={t('mailboxes.address')}><Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} required /></Field>
                 <Field label={t('aliases.gotoHint')}>
-                  <textarea className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" rows={3} value={f.members} onChange={(e) => setF({ ...f, members: e.target.value })} required />
+                  <Textarea rows={3} value={f.members} onChange={(e) => setF({ ...f, members: e.target.value })} required />
                 </Field>
               </>
             )}
@@ -93,12 +103,12 @@ export function Lists() {
       )}
       {live && (
         <Modal title={`${t('lists.members')}: ${live.name}`} onClose={() => setMembers(null)}>
-          <ul className="divide-y divide-border text-sm">
+          <ul className="mb-3 divide-y divide-border/50 text-sm">
             {live.members.map((m) => (
-              <li key={m} className="flex items-center justify-between py-2">
-                <span className="break-all">{m}</span>
+              <li key={m} className="flex items-center justify-between gap-2 py-2">
+                <span className="glass-field break-all rounded-full px-3 py-1 text-xs">{m}</span>
                 {write && live.members.length > 1 && (
-                  <Button variant="outline" disabled={busy} onClick={() => run(() => api(`/api/distribution-lists/${live.id}/members`, { method: 'POST', body: { remove: [m] } }))}>{t('common.remove')}</Button>
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(() => api(`/api/distribution-lists/${live.id}/members`, { method: 'POST', body: { remove: [m] } }))}>{t('common.remove')}</Button>
                 )}
               </li>
             ))}

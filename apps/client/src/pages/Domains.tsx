@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { Badge, FormActions, Modal, PageHeader, Select } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { PageState } from '../components/PageState';
 import { useToast } from '../components/toast';
-import { Button, Field, Input } from '../components/ui';
+import { Check, Copy, Pencil, Plus, Power, RefreshCw, Trash2 } from 'lucide-react';
+import { Badge, Button, Field, FormActions, GlassCard, Input, PageHeader, Select, Tabs } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { type Domain, can, del, useAct, usePaged } from '../lib/query';
@@ -62,27 +63,27 @@ export function Domains() {
   return (
     <div>
       <PageHeader title={t('nav.domains')}>
-        {user?.role === 'SUPER_ADMIN' && <Button variant="outline" disabled={busy} onClick={() => run(() => api('/api/domains/sync', { method: 'POST' }), t('domains.synced'))}>{t('domains.syncAll')}</Button>}
-        {write && <Button onClick={() => setEdit('new')}>{t('domains.add')}</Button>}
+        {user?.role === 'SUPER_ADMIN' && <Button variant="secondary" disabled={busy} onClick={() => run(() => api('/api/domains/sync', { method: 'POST' }), t('domains.synced'))}><RefreshCw size={16} aria-hidden="true" />{t('domains.syncAll')}</Button>}
+        {write && <Button onClick={() => setEdit('new')}><Plus size={16} aria-hidden="true" />{t('domains.add')}</Button>}
       </PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
-            { header: t('common.name'), cell: (r) => <Link className="text-primary underline" to={`/domains/${r.id}`}>{r.name}</Link> },
-            { header: t('common.status'), cell: (r) => <Badge tone={r.isActive ? 'ok' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
+            { header: t('common.name'), cell: (r) => <Link className="font-medium text-primary hover:underline" to={`/domains/${r.id}`}>{r.name}</Link> },
+            { header: t('common.status'), cell: (r) => <Badge variant={r.isActive ? 'success' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
             { header: t('nav.mailboxes'), cell: (r) => `${r.mailboxCount} / ${r.maxMailboxes}` },
             { header: t('nav.aliases'), cell: (r) => `${r.aliasCount} / ${r.maxAliases}` },
-            { header: t('domains.sync'), cell: (r) => <Badge tone={r.syncStatus === 'SYNCED' ? 'ok' : 'warn'}>{r.syncStatus}</Badge> },
+            { header: t('domains.sync'), cell: (r) => <Badge variant={r.syncStatus === 'SYNCED' ? 'success' : 'warning'}>{r.syncStatus}</Badge> },
             {
               header: t('common.actions'),
               cell: (r) =>
                 write ? (
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => setEdit(r)}>{t('common.edit')}</Button>
-                    <Button variant="outline" onClick={() => run(() => api(`/api/domains/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}>{r.isActive ? t('common.deactivate') : t('common.activate')}</Button>
-                    <Button variant="outline" onClick={() => run(() => api(`/api/domains/${r.id}/sync`, { method: 'POST' }), t('domains.synced'))}>{t('domains.sync')}</Button>
-                    <Button variant="danger" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => setEdit(r)}><Pencil size={14} aria-hidden="true" />{t('common.edit')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => run(() => api(`/api/domains/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}><Power size={14} aria-hidden="true" />{r.isActive ? t('common.deactivate') : t('common.activate')}</Button>
+                    <Button variant="secondary" size="sm" onClick={() => run(() => api(`/api/domains/${r.id}/sync`, { method: 'POST' }), t('domains.synced'))}><RefreshCw size={14} aria-hidden="true" />{t('domains.sync')}</Button>
+                    <Button variant="danger" size="sm" onClick={() => setRemoving(r)}><Trash2 size={14} aria-hidden="true" />{t('common.delete')}</Button>
                   </div>
                 ) : null,
             },
@@ -104,14 +105,22 @@ export function Domains() {
 
 interface DnsRecord { kind: string; type: string; name: string; value: string; priority?: number; note?: string }
 interface DnsResult extends DnsRecord { status: 'CONFIGURED' | 'MISSING' | 'INVALID' | 'PENDING' | 'UNKNOWN'; found: string[]; message: string }
-const TONE = { CONFIGURED: 'ok', MISSING: 'bad', INVALID: 'bad', PENDING: 'warn', UNKNOWN: 'neutral' } as const;
+const TONE = { CONFIGURED: 'success', MISSING: 'danger', INVALID: 'danger', PENDING: 'warning', UNKNOWN: 'neutral' } as const;
 
 function CopyButton({ text }: { text: string }) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const [done, setDone] = useState(false);
+  const Icon = done ? Check : Copy;
   return (
-    <Button variant="outline" className="px-2 py-1 text-xs" onClick={() => navigator.clipboard?.writeText(text).then(() => toast('success', t('common.copied')), () => toast('error', t('common.error')))}>
-      {t('common.copy')}
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={t('common.copy')}
+      title={t('common.copy')}
+      onClick={() => navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); toast('success', t('common.copied')); }, () => toast('error', t('common.error')))}
+    >
+      <Icon size={14} aria-hidden="true" />
     </Button>
   );
 }
@@ -126,28 +135,28 @@ function DnsTab({ id }: { id: string }) {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{t('domains.createRecords')}</p>
-          <Button disabled={check.isFetching} onClick={() => check.refetch()}>{check.isFetching ? t('common.loading') : t('domains.checkDns')}</Button>
+          <Button disabled={check.isFetching} onClick={() => check.refetch()}><RefreshCw size={16} aria-hidden="true" className={check.isFetching ? 'animate-spin' : ''} />{check.isFetching ? t('common.loading') : t('domains.checkDns')}</Button>
         </div>
         {check.error && <p className="text-sm text-destructive">{(check.error as Error).message}</p>}
-        <div className="overflow-x-auto rounded-md border border-border">
+        <GlassCard flush className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-muted text-muted-foreground"><tr>{['kind', 'type', 'name', 'value', 'status'].map((h) => <th key={h} className="px-3 py-2">{t(`dns.${h}`)}</th>)}</tr></thead>
+            <thead className="bg-foreground/5 text-xs uppercase tracking-wide text-muted-foreground"><tr>{['kind', 'type', 'name', 'value', 'status'].map((h) => <th key={h} className="px-4 py-3 font-semibold">{t(`dns.${h}`)}</th>)}</tr></thead>
             <tbody>
               {records.data?.records.map((r) => {
                 const s = statusOf(r);
                 return (
-                  <tr key={r.kind + r.name} className="border-t border-border align-top">
-                    <td className="px-3 py-2">{r.kind}</td>
-                    <td className="px-3 py-2">{r.type}{r.priority !== undefined ? ` (${r.priority})` : ''}</td>
-                    <td className="px-3 py-2"><div className="break-all">{r.name}</div><CopyButton text={r.name} /></td>
-                    <td className="px-3 py-2"><div className="max-w-md break-all font-mono text-xs">{r.value}</div><CopyButton text={r.value} /></td>
-                    <td className="px-3 py-2">{s ? <span title={s.message}><Badge tone={TONE[s.status]}>{s.status}</Badge></span> : '—'}</td>
+                  <tr key={r.kind + r.name} className="border-t border-border/50 align-top hover:bg-foreground/5">
+                    <td className="px-4 py-3"><Badge variant="info">{r.kind}</Badge></td>
+                    <td className="px-4 py-3 font-mono text-xs">{r.type}{r.priority !== undefined ? ` (${r.priority})` : ''}</td>
+                    <td className="px-4 py-3"><div className="flex items-start gap-1"><span className="break-all">{r.name}</span><CopyButton text={r.name} /></div></td>
+                    <td className="px-4 py-3"><div className="flex items-start gap-1"><span className="max-w-md break-all font-mono text-xs">{r.value}</span><CopyButton text={r.value} /></div></td>
+                    <td className="px-4 py-3">{s ? <span title={s.message}><Badge variant={TONE[s.status]}>{s.status}</Badge></span> : '—'}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
+        </GlassCard>
       </div>
     </PageState>
   );
@@ -168,20 +177,17 @@ export function DomainDetail() {
   return (
     <div>
       <PageHeader title={d?.name ?? t('nav.domains')}>
-        <Link to="/domains"><Button variant="outline">{t('common.back')}</Button></Link>
-        {d && write && <Button variant="outline" onClick={() => setEdit(true)}>{t('common.edit')}</Button>}
-        {d && write && <Button variant="danger" onClick={() => setRemoving(true)}>{t('common.delete')}</Button>}
+        <Link to="/domains"><Button variant="secondary">{t('common.back')}</Button></Link>
+        {d && write && <Button variant="secondary" onClick={() => setEdit(true)}><Pencil size={16} aria-hidden="true" />{t('common.edit')}</Button>}
+        {d && write && <Button variant="danger" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" />{t('common.delete')}</Button>}
       </PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
         {d && (
           <div className="space-y-4">
-            <div className="flex gap-2">
-              <Button variant={tab === 'overview' ? 'primary' : 'outline'} onClick={() => setTab('overview')}>{t('domains.overview')}</Button>
-              <Button variant={tab === 'dns' ? 'primary' : 'outline'} onClick={() => setTab('dns')}>DNS</Button>
-            </div>
+            <Tabs tabs={[{ id: 'overview', label: t('domains.overview') }, { id: 'dns', label: 'DNS' }]} value={tab} onChange={(v) => setTab(v as 'overview' | 'dns')} />
             {tab === 'overview' ? (
-              <dl className="grid max-w-xl grid-cols-2 gap-2 text-sm">
-                <dt className="text-muted-foreground">{t('common.status')}</dt><dd><Badge tone={d.isActive ? 'ok' : 'neutral'}>{d.isActive ? t('common.active') : t('common.inactive')}</Badge></dd>
+              <GlassCard><dl className="grid max-w-xl grid-cols-2 gap-3 text-sm">
+                <dt className="text-muted-foreground">{t('common.status')}</dt><dd><Badge variant={d.isActive ? 'success' : 'neutral'}>{d.isActive ? t('common.active') : t('common.inactive')}</Badge></dd>
                 <dt className="text-muted-foreground">Mailcow</dt><dd>{d.mailcowStatus === 'unavailable' ? t('dashboard.unreachable') : d.mailcowStatus}</dd>
                 <dt className="text-muted-foreground">{t('domains.description')}</dt><dd>{d.description || '—'}</dd>
                 <dt className="text-muted-foreground">{t('nav.mailboxes')}</dt><dd>{d.mailboxCount} / {d.maxMailboxes}</dd>
@@ -189,7 +195,7 @@ export function DomainDetail() {
                 <dt className="text-muted-foreground">{t('domains.totalQuotaMiB')}</dt><dd>{d.totalQuotaMiB}</dd>
                 <dt className="text-muted-foreground">{t('domains.defaultMailboxQuotaMiB')}</dt><dd>{d.defaultMailboxQuotaMiB}</dd>
                 <dt className="text-muted-foreground">{t('domains.maxMailboxQuotaMiB')}</dt><dd>{d.maxMailboxQuotaMiB}</dd>
-              </dl>
+              </dl></GlassCard>
             ) : (
               <DnsTab id={id} />
             )}

@@ -1,10 +1,11 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { DataTable } from '../components/DataTable';
-import { Badge, FormActions, Modal, PageHeader } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Button, Field, Input } from '../components/ui';
+import { Badge, Button, Field, FormActions, GlassCard, Input, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
 import { del, useAct, usePaged } from '../lib/query';
 
@@ -21,28 +22,30 @@ export function Organizations() {
   return (
     <div>
       <PageHeader title={t('nav.organizations')}>
-        <Button onClick={() => open('new')}>{t('org.add')}</Button>
+        <Button onClick={() => open('new')}><Plus size={16} aria-hidden="true" />{t('org.add')}</Button>
       </PageHeader>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
+        <GlassCard flush>
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
             { header: t('common.name'), cell: (r) => r.name },
-            { header: t('common.status'), cell: (r) => <Badge tone={r.isActive ? 'ok' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
+            { header: t('common.status'), cell: (r) => <Badge variant={r.isActive ? 'success' : 'neutral'}>{r.isActive ? t('common.active') : t('common.inactive')}</Badge> },
             {
               header: t('common.actions'),
               cell: (r) => (
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => open(r)}>{t('common.edit')}</Button>
-                  <Button variant="outline" onClick={() => run(() => api(`/api/organizations/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}>
+                  <Button variant="secondary" size="sm" onClick={() => open(r)}>{t('common.edit')}</Button>
+                  <Button variant="secondary" size="sm" onClick={() => run(() => api(`/api/organizations/${r.id}`, { method: 'PUT', body: { isActive: !r.isActive } }))}>
                     {r.isActive ? t('common.deactivate') : t('common.activate')}
                   </Button>
-                  <Button variant="danger" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
+                  <Button variant="danger" size="sm" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
                 </div>
               ),
             },
           ]}
         />
+        </GlassCard>
       </PageState>
       {edit && (
         <Modal title={edit === 'new' ? t('org.add') : t('common.edit')} onClose={() => setEdit(null)}>

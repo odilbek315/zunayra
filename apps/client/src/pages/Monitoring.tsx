@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Badge, PageHeader } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Button } from '../components/ui';
+import { Badge, type BadgeVariant, Button, GlassCard, PageHeader } from '../components/ui';
 import { api } from '../lib/api';
 import { formatBytes } from '../lib/format';
 
@@ -14,23 +14,30 @@ interface Resources {
 }
 interface Tls { validTo: string | null; daysRemaining: number | null; issuer: string | null; status: string }
 
-type Tone = 'ok' | 'bad' | 'warn' | 'neutral';
-const tone = (s: string): Tone =>
-  ['ok', 'up', 'running'].includes(s) ? 'ok' : ['down', 'expired', 'unreachable', 'exited'].includes(s) ? 'bad' : ['partial', 'expiring'].includes(s) ? 'warn' : 'neutral';
+const variant = (s: string): BadgeVariant =>
+  ['ok', 'up', 'running'].includes(s) ? 'success' : ['down', 'expired', 'unreachable', 'exited'].includes(s) ? 'danger' : ['partial', 'expiring'].includes(s) ? 'warning' : 'neutral';
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toFixed(0)}%`);
 const uptime = (s: number | null | undefined) => (s == null ? '—' : `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`);
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
+  <div className="flex items-center justify-between gap-4 py-1.5 text-sm"><span className="text-muted-foreground">{k}</span><span className="font-medium">{v}</span></div>
+);
+
+function Meter({ label, value, detail }: { label: string; value: number | null | undefined; detail: string }) {
+  const v = Math.max(0, Math.min(100, value ?? 0));
+  const color = v >= 90 ? 'bg-destructive' : v >= 75 ? 'bg-warning' : 'bg-primary';
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
-      <h2 className="mb-2 font-medium">{title}</h2>
-      {children}
-    </section>
+    <div className="py-1.5">
+      <div className="mb-1.5 flex items-center justify-between gap-4 text-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-medium">{detail}</span>
+      </div>
+      <div role="progressbar" aria-label={label} aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-muted/70">
+        <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${v}%` }} />
+      </div>
+    </div>
   );
 }
-const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
-  <div className="flex justify-between gap-4 py-1 text-sm"><span className="text-muted-foreground">{k}</span><span>{v}</span></div>
-);
 
 export function Monitoring() {
   const { t } = useTranslation();
@@ -43,73 +50,77 @@ export function Monitoring() {
   const h = health.data;
   return (
     <div>
-      <PageHeader title={t('nav.monitoring')}><Button variant="outline" onClick={refresh}>{t('ops.refresh')}</Button></PageHeader>
+      <PageHeader title={t('nav.monitoring')}>
+        <Button variant="secondary" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />{t('ops.refresh')}</Button>
+      </PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title={t('ops.mailcow')}>
+        <GlassCard title={t('ops.mailcow')}>
           <PageState loading={health.isLoading} error={health.error} onRetry={() => health.refetch()}>
             {h && (
               <>
-                <Row k={t('ops.api')} v={<Badge tone={tone(h.api)}>{h.api}</Badge>} />
-                <Row k={t('ops.database')} v={<Badge tone={tone(h.database)}>{h.database}</Badge>} />
-                <Row k={t('ops.mailcow')} v={<Badge tone={tone(h.mailcow.state)}>{h.mailcow.state}</Badge>} />
+                <Row k={t('ops.api')} v={<Badge variant={variant(h.api)}>{h.api}</Badge>} />
+                <Row k={t('ops.database')} v={<Badge variant={variant(h.database)}>{h.database}</Badge>} />
+                <Row k={t('ops.mailcow')} v={<Badge variant={variant(h.mailcow.state)}>{h.mailcow.state}</Badge>} />
                 <Row k={t('ops.version')} v={h.mailcow.version ?? '—'} />
               </>
             )}
           </PageState>
-        </Section>
-        <Section title={t('ops.tls')}>
+        </GlassCard>
+        <GlassCard title={t('ops.tls')}>
           <PageState loading={tls.isLoading} error={tls.error} onRetry={() => tls.refetch()}>
             {tls.data && (
               <>
-                <Row k={t('common.status')} v={<Badge tone={tone(tls.data.status)}>{tls.data.status}</Badge>} />
+                <Row k={t('common.status')} v={<Badge variant={variant(tls.data.status)}>{tls.data.status}</Badge>} />
                 <Row k={t('ops.validTo')} v={tls.data.validTo?.slice(0, 10) ?? '—'} />
                 <Row k={t('ops.daysLeft')} v={tls.data.daysRemaining ?? '—'} />
                 <Row k={t('ops.issuer')} v={tls.data.issuer ?? '—'} />
               </>
             )}
           </PageState>
-        </Section>
-        <Section title={t('ops.resources')}>
+        </GlassCard>
+        <GlassCard title={t('ops.resources')}>
           <PageState loading={res.isLoading} error={res.error} empty={!!res.data && !res.data.host && !res.data.vmail} emptyText={t('ops.unavailable')} onRetry={() => res.refetch()}>
             {res.data && (
               <>
                 {res.data.host && (
                   <>
-                    <Row k={t('ops.cpu')} v={`${pct(res.data.host.cpuUsagePercent)} (${res.data.host.cpuCores ?? '—'})`} />
-                    <Row k={t('ops.memory')} v={`${pct(res.data.host.memoryUsagePercent)} / ${formatBytes(res.data.host.memoryTotalBytes)}`} />
+                    <Meter label={t('ops.cpu')} value={res.data.host.cpuUsagePercent} detail={`${pct(res.data.host.cpuUsagePercent)} (${res.data.host.cpuCores ?? '—'})`} />
+                    <Meter label={t('ops.memory')} value={res.data.host.memoryUsagePercent} detail={`${pct(res.data.host.memoryUsagePercent)} / ${formatBytes(res.data.host.memoryTotalBytes)}`} />
                     <Row k={t('ops.uptime')} v={uptime(res.data.host.uptimeSec)} />
                   </>
                 )}
-                {res.data.vmail && <Row k={t('ops.vmail')} v={`${res.data.vmail.used} / ${res.data.vmail.total} (${pct(res.data.vmail.usedPercent)})`} />}
+                {res.data.vmail && <Meter label={t('ops.vmail')} value={res.data.vmail.usedPercent} detail={`${res.data.vmail.used} / ${res.data.vmail.total} (${pct(res.data.vmail.usedPercent)})`} />}
               </>
             )}
           </PageState>
-        </Section>
-        <Section title={t('ops.services')}>
+        </GlassCard>
+        <GlassCard title={t('ops.services')} className="lg:col-span-2">
           <PageState loading={svc.isLoading} error={svc.error} empty={!!svc.data && svc.data.services.length === 0} emptyText={t('ops.unavailable')} onRetry={() => svc.refetch()}>
             {svc.data && (
-              <>
-                <div className="mb-3 flex flex-wrap gap-2">
-                  {svc.data.groups.map((g) => <Badge key={g.group} tone={tone(g.status)}>{g.group}: {g.status}</Badge>)}
+              <div className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {svc.data.groups.map((g) => (
+                    <div key={g.group} className="glass-field flex items-center justify-between gap-2 rounded-control px-3 py-2.5 text-sm">
+                      <span className="truncate font-medium">{g.group}</span>
+                      <Badge variant={variant(g.status)}>{g.status}</Badge>
+                    </div>
+                  ))}
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="text-muted-foreground"><tr><th className="py-1 pr-3">{t('ops.service')}</th><th className="pr-3">{t('ops.state')}</th><th>{t('ops.started')}</th></tr></thead>
-                    <tbody>
-                      {svc.data.services.map((s) => (
-                        <tr key={s.name} className="border-t border-border">
-                          <td className="py-1 pr-3">{s.name}</td>
-                          <td className="pr-3"><Badge tone={tone(s.state)}>{s.state}</Badge></td>
-                          <td>{s.startedAt?.slice(0, 16).replace('T', ' ') ?? '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {svc.data.services.map((s) => (
+                    <div key={s.name} className="glass-field rounded-control px-3 py-2.5 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">{s.name}</span>
+                        <Badge variant={variant(s.state)}>{s.state}</Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">{t('ops.started')}: {s.startedAt?.slice(0, 16).replace('T', ' ') ?? '—'}</p>
+                    </div>
+                  ))}
                 </div>
-              </>
+              </div>
             )}
           </PageState>
-        </Section>
+        </GlassCard>
       </div>
     </div>
   );

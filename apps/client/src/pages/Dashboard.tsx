@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { AtSign, Globe, HardDrive, Inbox, Mail, MailX, Send, Activity, BarChart3, Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { PageHeader } from '../components/Modal';
+import { Link } from 'react-router-dom';
+import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { PageState } from '../components/PageState';
+import { Badge, type BadgeVariant, GlassCard, PageHeader, StatCard } from '../components/ui';
 import { api } from '../lib/api';
+import { axisProps, c, gridProps, legendProps, SERIES, tooltipProps } from '../lib/chartTheme';
 import { formatBytes } from '../lib/format';
 
 interface Totals { sent: number; received: number; spam: number; rejected: number }
@@ -23,58 +26,95 @@ interface Traffic {
   mailcowStatus: 'ok' | 'unavailable';
 }
 
-function Card({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="text-2xl font-semibold">{value}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
-}
+const statusVariant = (s: string): BadgeVariant =>
+  ['ok', 'up', 'running'].includes(s) ? 'success' : ['partial', 'expiring'].includes(s) ? 'warning' : ['down', 'expired', 'unreachable', 'exited'].includes(s) ? 'danger' : 'neutral';
 
 export function Dashboard() {
   const { t } = useTranslation();
   const ov = useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('/api/statistics/overview') });
   const tr = useQuery({ queryKey: ['traffic'], queryFn: () => api<Traffic>('/api/statistics/email-traffic', { query: { hours: 24 } }) });
+  const svc = useQuery({ queryKey: ['mon-services'], queryFn: () => api<{ groups: { group: string; status: string }[] }>('/api/monitoring/services'), retry: false });
   const o = ov.data;
+  const links = [
+    { to: '/domains', label: t('nav.domains'), icon: Globe },
+    { to: '/mailboxes', label: t('nav.mailboxes'), icon: Mail },
+    { to: '/aliases', label: t('nav.aliases'), icon: AtSign },
+    { to: '/monitoring', label: t('nav.monitoring'), icon: Activity },
+    { to: '/statistics', label: t('nav.statistics'), icon: BarChart3 },
+  ];
   return (
     <div>
       <PageHeader title={t('nav.dashboard')} />
       <PageState loading={ov.isLoading} error={ov.error} onRetry={() => ov.refetch()}>
         {o && (
           <div className="space-y-6">
-            {o.mailcowStatus === 'unavailable' && <p className="text-sm text-destructive">{t('dashboard.unreachable')}</p>}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Card label={t('nav.domains')} value={o.domains} />
-              <Card label={t('nav.mailboxes')} value={o.mailboxes.total} sub={t('dashboard.activeDisabled', { a: o.mailboxes.active, d: o.mailboxes.disabled })} />
-              <Card label={t('nav.aliases')} value={o.aliases} />
-              <Card label={t('dashboard.storage')} value={formatBytes(o.storage.usedBytesTotal)} sub={t('dashboard.ofQuota', { q: o.storage.quotaMiBTotal })} />
-              <Card label={t('dashboard.sent24')} value={o.traffic24h?.sent ?? '—'} />
-              <Card label={t('dashboard.received24')} value={o.traffic24h?.received ?? '—'} />
-              <Card label={t('dashboard.failed')} value={o.failedDeliveries ?? '—'} />
-              {o.queue && <Card label={t('dashboard.queue')} value={o.queue.total} sub={t('dashboard.deferred', { n: o.queue.deferred })} />}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard label={t('nav.domains')} value={o.domains} icon={Globe} />
+              <StatCard label={t('nav.mailboxes')} value={o.mailboxes.total} icon={Mail} hint={t('dashboard.activeDisabled', { a: o.mailboxes.active, d: o.mailboxes.disabled })} />
+              <StatCard label={t('nav.aliases')} value={o.aliases} icon={AtSign} />
+              <StatCard label={t('dashboard.storage')} value={formatBytes(o.storage.usedBytesTotal)} icon={HardDrive} hint={t('dashboard.ofQuota', { q: o.storage.quotaMiBTotal })} />
+              <StatCard label={t('dashboard.sent24')} value={o.traffic24h?.sent ?? '—'} icon={Send} />
+              <StatCard label={t('dashboard.received24')} value={o.traffic24h?.received ?? '—'} icon={Inbox} />
+              <StatCard label={t('dashboard.failed')} value={o.failedDeliveries ?? '—'} icon={MailX} />
+              {o.queue && <StatCard label={t('dashboard.queue')} value={o.queue.total} icon={Layers} hint={t('dashboard.deferred', { n: o.queue.deferred })} />}
             </div>
-            <section className="rounded-lg border border-border bg-card p-4">
-              <h2 className="mb-2 font-medium">{t('dashboard.traffic')}</h2>
-              <PageState loading={tr.isLoading} error={tr.error} empty={!tr.data?.series} emptyText={t('dashboard.unreachable')} onRetry={() => tr.refetch()}>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={(tr.data?.series ?? []).map((s) => ({ ...s, hour: s.hour.slice(11, 16) }))}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="hour" />
-                      <YAxis allowDecimals={false} />
-                      <Tooltip />
-                      <Legend />
-                      <Line type="monotone" dataKey="sent" stroke="#2563eb" dot={false} />
-                      <Line type="monotone" dataKey="received" stroke="#16a34a" dot={false} />
-                      <Line type="monotone" dataKey="spam" stroke="#d97706" dot={false} />
-                      <Line type="monotone" dataKey="rejected" stroke="#dc2626" dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
+            {svc.data && svc.data.groups.length > 0 && (
+              <GlassCard title={t('ops.services')}>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {svc.data.groups.map((g) => (
+                    <div key={g.group} className="glass-field flex items-center justify-between gap-2 rounded-control px-3 py-2.5 text-sm">
+                      <span className="truncate font-medium">{g.group}</span>
+                      <Badge variant={statusVariant(g.status)}>{g.status}</Badge>
+                    </div>
+                  ))}
                 </div>
-              </PageState>
-            </section>
+              </GlassCard>
+            )}
+            <div className="grid gap-4 xl:grid-cols-3">
+              <GlassCard
+                className="xl:col-span-2"
+                title={t('dashboard.traffic')}
+                actions={<Badge variant={o.mailcowStatus === 'ok' ? 'success' : 'danger'}>Mailcow</Badge>}
+              >
+                {o.mailcowStatus === 'unavailable' && <p className="mb-2 text-sm text-destructive">{t('dashboard.unreachable')}</p>}
+                <PageState loading={tr.isLoading} error={tr.error} empty={!tr.data?.series} emptyText={t('dashboard.unreachable')} onRetry={() => tr.refetch()}>
+                  <div className="h-72">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={(tr.data?.series ?? []).map((s) => ({ ...s, hour: s.hour.slice(11, 16) }))}>
+                        <defs>
+                          {(Object.keys(SERIES) as (keyof typeof SERIES)[]).map((k) => (
+                            <linearGradient key={k} id={`dash-${k}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor={SERIES[k]} stopOpacity={k === 'sent' || k === 'received' ? 0.35 : 0.15} />
+                              <stop offset="100%" stopColor={SERIES[k]} stopOpacity={0} />
+                            </linearGradient>
+                          ))}
+                        </defs>
+                        <CartesianGrid {...gridProps} />
+                        <XAxis dataKey="hour" {...axisProps} />
+                        <YAxis allowDecimals={false} {...axisProps} />
+                        <Tooltip {...tooltipProps} />
+                        <Legend {...legendProps} />
+                        {(Object.keys(SERIES) as (keyof typeof SERIES)[]).map((k) => (
+                          <Area key={k} type="monotone" dataKey={k} stroke={SERIES[k]} strokeWidth={2} fill={`url(#dash-${k})`} />
+                        ))}
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </PageState>
+              </GlassCard>
+              <GlassCard>
+                <ul className="grid gap-2">
+                  {links.map((l) => (
+                    <li key={l.to}>
+                      <Link to={l.to} className="glass-field focus-ring flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium hover:bg-primary/10">
+                        <l.icon size={18} aria-hidden="true" className="text-primary" />
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </GlassCard>
+            </div>
           </div>
         )}
       </PageState>

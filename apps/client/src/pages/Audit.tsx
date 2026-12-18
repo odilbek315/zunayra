@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '../components/DataTable';
-import { Badge, PageHeader, Select } from '../components/Modal';
 import { PageState } from '../components/PageState';
-import { Field, Input } from '../components/ui';
+import { Badge, Field, GlassCard, Input, PageHeader, Select } from '../components/ui';
 import { usePaged } from '../lib/query';
 
 interface Log {
@@ -23,7 +22,7 @@ export function Audit() {
   return (
     <div>
       <PageHeader title={t('nav.audit')} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="glass mb-4 grid gap-3 rounded-glass p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={t('ops.action')}><Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="mailbox.create" /></Field>
         <Field label={t('ops.result')}>
           <Select value={result} onChange={(e) => setResult(e.target.value)}>
@@ -36,6 +35,7 @@ export function Audit() {
         <Field label={t('ops.to')}><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
       <PageState loading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
+        <GlassCard flush>
         <DataTable
           rows={q.data?.items ?? []} total={q.data?.total ?? 0} page={page} pageSize={20} onPageChange={setPage} onSearch={onSearch} rowKey={(r) => r.id}
           columns={[
@@ -43,10 +43,11 @@ export function Audit() {
             { header: t('ops.actor'), cell: (r) => r.actorEmail },
             { header: t('ops.action'), cell: (r) => r.action },
             { header: t('ops.entity'), cell: (r) => r.entityType },
-            { header: t('ops.result'), cell: (r) => <Badge tone={r.result === 'SUCCESS' ? 'ok' : 'bad'}>{r.result}</Badge> },
+            { header: t('ops.result'), cell: (r) => <Badge variant={r.result === 'SUCCESS' ? 'success' : 'danger'}>{r.result}</Badge> },
             { header: t('ops.ip'), cell: (r) => r.ip ?? '—' },
           ]}
         />
+        </GlassCard>
       </PageState>
     </div>
   );
