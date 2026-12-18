@@ -3,14 +3,23 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["apps/*"],
-  "engines": { "node": ">=24" },
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "npm run dev -w @zunayra/server",
+    "dev": "concurrently -n mock,server -c yellow,cyan \"npm run dev:mock\" \"npm run dev -w @zunayra/server\"",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @zunayra/server",
-    "db:test:reset": "npm run db:test:reset -w @zunayra/server"
+    "db:test:reset": "npm run db:test:reset -w @zunayra/server",
+    "dev:mock": "cross-env MOCK_PORT=8899 MOCK_API_KEY=mock-dev-api-key-0123456789 MOCK_ALLOW_RESET=1 npm run start -w @zunayra/mailcow-mock"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0"
   }
 }
