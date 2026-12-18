@@ -35,7 +35,7 @@ export interface AppDeps {
   now?: () => Date;
   /** Defaults to a pino logger at config.logLevel on stdout. */
   logger?: Logger;
-  rateLimits?: { globalEnabled?: boolean; loginMax?: number };
+  rateLimits?: { globalEnabled?: boolean; loginMax?: number; accountLoginMax?: number };
 }
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
@@ -76,7 +76,8 @@ export function createApp(deps: AppDeps): express.Express {
   const app = express();
   const logger = deps.logger ?? createLogger(config.logLevel);
 
-  app.set('trust proxy', 1);
+  // Never trust X-Forwarded-For unless configured: it would let clients pick their own IP.
+  app.set('trust proxy', config.trustProxy);
   app.use(pinoHttp({ logger, serializers: { res: resSerializer } }));
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins, credentials: true }));

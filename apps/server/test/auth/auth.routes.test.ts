@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SUPER_ADMIN, createTestApp, loginAs, registerSuperAdmin } from '../helpers/auth.js';
+import { SUPER_ADMIN, createTestApp, loginAs, registerSuperAdmin, testConfig } from '../helpers/auth.js';
 import { resetDb, testPrisma } from '../helpers/db.js';
 
 describe('auth routes', () => {
@@ -66,6 +66,66 @@ describe('auth routes', () => {
     // other email is a separate key
     const other = await request(app).post('/api/auth/login').send({ email: 'x@company.uz', password: 'WrongPassword123' });
     expect(other.status).toBe(401);
+  });
+
+  it('X-Forwarded-For is ignored by default: no limiter bypass, no forged audit IP', async () => {
+    const app = createTestApp();
+    await registerSuperAdmin(app);
+    for (let i = 0; i < 10; i++) {
+      const r = await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', `198.51.100.${i + 1}`)
+        .send({ email: SUPER_ADMIN.email, password: 'WrongPassword123' });
+      expect(r.status).toBe(401);
+    }
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '198.51.100.99')
+      .send({ email: SUPER_ADMIN.email, password: 'WrongPassword123' });
+    expect(res.status).toBe(429);
+    const rows = await testPrisma.auditLog.findMany({ where: { action: 'auth.login' } });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((r) => r.ip?.startsWith('198.51.100.'))).toBe(false);
+  });
+
+  it('TRUST_PROXY=1 uses the forwarded client IP', async () => {
+    const app = createTestApp({ config: { ...testConfig, trustProxy: 1 } });
+    await registerSuperAdmin(app);
+    await request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.5')
+      .send({ email: SUPER_ADMIN.email, password: 'WrongPassword123' });
+    const row = await testPrisma.auditLog.findFirstOrThrow({ where: { action: 'auth.login' } });
+    expect(row.ip).toBe('203.0.113.5');
+  });
+
+  it('successful logins do not count towards the login limiter', async () => {
+    const app = createTestApp();
+    await registerSuperAdmin(app);
+    for (let i = 0; i < 12; i++) await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
+    for (let i = 0; i < 9; i++) {
+      const r = await request(app).post('/api/auth/login').send({ email: SUPER_ADMIN.email, password: 'WrongPassword123' });
+      expect(r.status).toBe(401);
+    }
+    await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
+  });
+
+  it('per-account limiter: 20 failures from any IPs lock the account for 15 min', async () => {
+    const app = createTestApp({ config: { ...testConfig, trustProxy: 1 } });
+    await registerSuperAdmin(app);
+    for (let i = 0; i < 20; i++) {
+      const r = await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', `198.51.100.${i + 1}`)
+        .send({ email: `  ${i % 2 ? SUPER_ADMIN.email.toUpperCase() : SUPER_ADMIN.email}`, password: 'WrongPassword123' });
+      expect(r.status).toBe(401);
+    }
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.200')
+      .send({ email: SUPER_ADMIN.email, password: SUPER_ADMIN.password });
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('RATE_LIMITED');
   });
 
   it('writes audit rows for login success and failure without secrets', async () => {

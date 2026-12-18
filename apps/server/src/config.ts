@@ -15,6 +15,8 @@ export interface AppConfig {
   dnsServers?: string[];
   webmailUrl: string;
   logLevel: string;
+  /** Express `trust proxy`: false (default), a hop count, or 'loopback'. */
+  trustProxy: false | number | 'loopback';
 }
 
 const list = (v: string) =>
@@ -42,6 +44,14 @@ const schema = z
     DNS_SERVERS: z.string().optional().transform((v) => (v ? list(v) : undefined)),
     WEBMAIL_URL: z.string().url().optional(),
     LOG_LEVEL: z.string().default('info'),
+    TRUST_PROXY: z
+      .string()
+      .trim()
+      .default('false')
+      .refine((v) => /^(false|loopback|\d{1,2})$/.test(v), {
+        message: 'TRUST_PROXY must be false, a number of proxy hops, or "loopback"',
+      })
+      .transform((v): false | number | 'loopback' => (v === 'loopback' ? v : v === 'false' || v === '0' ? false : Number(v))),
   })
   .refine((e) => e.JWT_ACCESS_SECRET !== e.JWT_REFRESH_SECRET, {
     path: ['JWT_REFRESH_SECRET'],
@@ -75,5 +85,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     ...(e.DNS_SERVERS ? { dnsServers: e.DNS_SERVERS } : {}),
     webmailUrl: e.WEBMAIL_URL ?? `https://${e.MAIL_HOSTNAME}/SOGo`,
     logLevel: e.LOG_LEVEL,
+    trustProxy: e.TRUST_PROXY,
   };
 }

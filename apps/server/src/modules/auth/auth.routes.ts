@@ -37,20 +37,31 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
     now: now(),
   });
 
-  // Always on (also in tests); keyed by ip + email.
-  const loginLimiter = rateLimit({
+  const emailOf = (req: Request) => {
+    const email = (req.body as { email?: unknown } | undefined)?.email;
+    return typeof email === 'string' ? email.trim().toLowerCase() : '';
+  };
+  const limited: Parameters<typeof rateLimit>[0] = {
     windowMs: 15 * 60 * 1000,
-    limit: deps.rateLimits?.loginMax ?? 10,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => {
-      const email = (req.body as { email?: unknown } | undefined)?.email;
-      const e = typeof email === 'string' ? email.trim().toLowerCase() : '';
-      return `${ipKeyGenerator(req.ip ?? '')}|${e}`;
-    },
+    // Only failed attempts count; a successful login is refunded.
+    skipSuccessfulRequests: true,
     handler: (_req, res) => {
       res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many login attempts, try again later' } });
     },
+  };
+  // Always on (also in tests). Per client: ip + email.
+  const loginLimiter = rateLimit({
+    ...limited,
+    limit: deps.rateLimits?.loginMax ?? 10,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${emailOf(req)}`,
+  });
+  // Per account, whatever the source IP: stops distributed guessing against one email.
+  const accountLoginLimiter = rateLimit({
+    ...limited,
+    limit: deps.rateLimits?.accountLoginMax ?? 20,
+    keyGenerator: (req) => `account|${emailOf(req)}`,
   });
 
   router.post(
@@ -89,6 +100,7 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
   router.post(
     '/login',
     loginLimiter,
+    accountLoginLimiter,
     validate({ body: loginSchema }),
     asyncHandler(async (req, res) => {
       const { email, password } = req.valid.body as { email: string; password: string };

@@ -40,4 +40,13 @@ describe('loadConfig', () => {
       /JWT_REFRESH_SECRET/,
     );
   });
+  it('TRUST_PROXY defaults to false and accepts a hop count or "loopback"', () => {
+    expect(loadConfig(validEnv).trustProxy).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: 'false' }).trustProxy).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: '0' }).trustProxy).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: '2' }).trustProxy).toBe(2);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: 'loopback' }).trustProxy).toBe('loopback');
+    expect(() => loadConfig({ ...validEnv, TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
+    expect(() => loadConfig({ ...validEnv, TRUST_PROXY: '10.0.0.0/8' })).toThrow(/TRUST_PROXY/);
+  });
 });
