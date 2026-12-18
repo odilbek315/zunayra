@@ -52,6 +52,11 @@ export class MailcowClient {
         return body;
       } catch (err) {
         const e = err instanceof MailcowError ? err : new MailcowError('UNREACHABLE');
+        if (e.mailcowCode === 'REJECTED') {
+          this.ok(); // Mailcow answered; the request itself was refused
+          this.logCall('get', path, started, 'rejected');
+          throw e;
+        }
         if (err instanceof RetryableError && attempt < this.opts.retries) {
           await sleep(this.retryBaseMs * 2 ** attempt);
           attempt++;
@@ -118,6 +123,9 @@ export class MailcowClient {
     this.failures++;
     this.lastError = e.mailcowCode;
     this.logCall(op, path, started, e.mailcowCode.toLowerCase());
+    if (e.mailcowCode === 'TIMEOUT' || e.mailcowCode === 'UNREACHABLE' || e.mailcowCode === 'BAD_RESPONSE') {
+      this.opts.logger.warn({ op, path, code: e.mailcowCode, cause: e.internalDetail }, 'mailcow request failed');
+    }
     if (e.mailcowCode === 'AUTH') {
       this.opts.logger.error({ op, path }, 'Mailcow rejected the API key: check MAILCOW_API_KEY');
     }
@@ -150,19 +158,29 @@ export class MailcowClient {
     } catch (err) {
       const name = (err as { name?: string } | null)?.name;
       const code: MailcowErrorCode = name === 'TimeoutError' || name === 'AbortError' ? 'TIMEOUT' : 'UNREACHABLE';
-      throw method === 'GET' ? new RetryableError(code) : new MailcowError(code);
+      const detail = code === 'TIMEOUT' ? 'timeout' : causeCode(err);
+      throw method === 'GET' ? new RetryableError(code, undefined, detail) : new MailcowError(code, undefined, detail);
     }
     if (res.status === 401 || res.status === 403) throw new MailcowError('AUTH');
     if (res.status >= 500) {
-      throw method === 'GET' ? new RetryableError('BAD_RESPONSE') : new MailcowError('BAD_RESPONSE');
+      const d = `http_${res.status}`;
+      throw method === 'GET' ? new RetryableError('BAD_RESPONSE', undefined, d) : new MailcowError('BAD_RESPONSE', undefined, d);
     }
-    if (res.status >= 400) throw new MailcowError('BAD_RESPONSE');
+    if (res.status >= 400) throw new MailcowError('BAD_RESPONSE', undefined, `http_${res.status}`);
     if (text.trim() === '') return null as T;
+    let parsed: unknown;
     try {
-      return JSON.parse(text) as T;
+      parsed = JSON.parse(text);
     } catch {
-      throw new MailcowError('BAD_RESPONSE');
+      throw new MailcowError('BAD_RESPONSE', undefined, 'invalid_json');
     }
+    // Mailcow reports some failures as a 200 body like {type:'error'|'danger', msg}; never treat it as data.
+    if (method === 'GET' && parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const t = (parsed as { type?: unknown }).type;
+      if (t === 'danger') throw new MailcowError('REJECTED', firstMsgKey((parsed as { msg?: unknown }).msg));
+      if (t === 'error') throw new MailcowError('BAD_RESPONSE', undefined, 'error_body');
+    }
+    return parsed as T;
   }
 }
 
@@ -184,4 +202,11 @@ function firstMsgKey(msg: unknown): string | undefined {
   if (typeof msg === 'string') return msg;
   if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0];
   return undefined;
+}
+
+/** Sanitized network error code such as ECONNREFUSED; never the message (may hold URL or credentials). */
+function causeCode(err: unknown): string {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  const c = e?.cause?.code ?? e?.code;
+  return typeof c === 'string' && /^[A-Z0-9_]{3,40}$/.test(c) ? c : 'network_error';
 }

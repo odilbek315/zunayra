@@ -1,6 +1,6 @@
 import type { MailcowClient } from './client.js';
 import { MailcowError } from './errors.js';
-import { isEmptyObject, toAlias, toContainer, toDomain, toMailbox, toVmail } from './mappers.js';
+import { asRecord, toAlias, toContainer, toDomain, toMailbox, toVmail } from './mappers.js';
 import type {
   McActive,
   McAlias,
@@ -29,8 +29,11 @@ export class MailcowService {
   }
 
   async getDomain(name: string): Promise<McDomain | null> {
-    const r = await this.client.get<Raw | null>(`get/domain/${enc(name)}`);
-    return isEmptyObject(r) ? null : toDomain(r as Raw);
+    const r = asRecord(await this.client.get<unknown>(`get/domain/${enc(name)}`));
+    if (!r) return null;
+    const d = toDomain(r);
+    // An alias-domain name returns its target: only accept an exact match.
+    return d.name.toLowerCase() === name.toLowerCase() ? d : null;
   }
 
   async addDomain(i: McDomainInput): Promise<void> {
@@ -56,12 +59,17 @@ export class MailcowService {
   async listMailboxes(domain: string): Promise<McMailbox[]> {
     // get/mailbox/all/{unknown} returns EVERY mailbox: validate the domain first.
     if (!(await this.getDomain(domain))) return [];
-    return (await this.client.getList<Raw>(`get/mailbox/all/${enc(domain)}`)).map(toMailbox);
+    const want = domain.toLowerCase();
+    return (await this.client.getList<Raw>(`get/mailbox/all/${enc(domain)}`))
+      .map(toMailbox)
+      .filter((m) => m.domain.toLowerCase() === want);
   }
 
   async getMailbox(address: string): Promise<McMailbox | null> {
-    const r = await this.client.get<Raw | null>(`get/mailbox/${enc(address)}`);
-    return isEmptyObject(r) ? null : toMailbox(r as Raw);
+    const r = asRecord(await this.client.get<unknown>(`get/mailbox/${enc(address)}`));
+    if (!r) return null;
+    const m = toMailbox(r);
+    return m.address.toLowerCase() === address.toLowerCase() ? m : null;
   }
 
   async addMailbox(i: {
@@ -106,12 +114,19 @@ export class MailcowService {
 
   async listAliases(domain: string): Promise<McAlias[]> {
     if (!(await this.getDomain(domain))) return [];
-    return (await this.client.getList<Raw>(`get/alias/all/${enc(domain)}`)).map(toAlias);
+    const want = domain.toLowerCase();
+    return (await this.client.getList<Raw>(`get/alias/all/${enc(domain)}`))
+      .map(toAlias)
+      .filter((a) => a.domain.toLowerCase() === want);
   }
 
   async getAlias(idOrAddress: number | string): Promise<McAlias | null> {
-    const r = await this.client.get<Raw | null>(`get/alias/${enc(String(idOrAddress))}`);
-    return isEmptyObject(r) ? null : toAlias(r as Raw);
+    const key = String(idOrAddress).toLowerCase();
+    const r = asRecord(await this.client.get<unknown>(`get/alias/${enc(String(idOrAddress))}`));
+    if (!r) return null;
+    const a = toAlias(r);
+    const matches = /^\d+$/.test(key) ? a.id === Number(key) : a.address.toLowerCase() === key;
+    return matches ? a : null;
   }
 
   async addAlias(i: { address: string; goto: string[]; active: boolean; publicComment?: string }): Promise<McAlias> {
@@ -138,9 +153,9 @@ export class MailcowService {
   // ---- DKIM ----
 
   async getDkim(domain: string): Promise<{ selector: string; txt: string } | null> {
-    const r = await this.client.get<Raw | null>(`get/dkim/${enc(domain)}`);
-    if (isEmptyObject(r)) return null;
-    const { dkim_selector, dkim_txt } = r as Raw;
+    const r = asRecord(await this.client.get<unknown>(`get/dkim/${enc(domain)}`));
+    if (!r) return null;
+    const { dkim_selector, dkim_txt } = r;
     if (typeof dkim_selector !== 'string' || typeof dkim_txt !== 'string') return null;
     return { selector: dkim_selector, txt: dkim_txt };
   }
@@ -154,25 +169,26 @@ export class MailcowService {
   }
 
   async getVmail(): Promise<McVmail> {
-    return toVmail(await this.client.get<Raw>('get/status/vmail'));
+    return toVmail(await this.object('get/status/vmail'));
   }
 
   async getVersion(): Promise<string> {
-    const r = await this.client.get<{ version?: unknown }>('get/status/version');
-    if (typeof r?.version !== 'string') throw new MailcowError('BAD_RESPONSE');
+    const r = await this.object('get/status/version');
+    if (typeof r.version !== 'string') throw new MailcowError('BAD_RESPONSE');
     return r.version;
   }
 
   getHost(): Promise<Raw> {
-    return this.client.get<Raw>('get/status/host');
+    return this.object('get/status/host');
   }
 
   getLogs(type: McLogType, count: number): Promise<Raw[]> {
-    return this.client.getList<Raw>(`get/logs/${type}/${Math.max(1, Math.floor(count))}`);
+    const n = Number.isInteger(count) && count >= 1 ? count : 1;
+    return this.client.getList<Raw>(`get/logs/${type}/${n}`);
   }
 
   getRspamdStats(): Promise<Raw> {
-    return this.client.get<Raw>('get/logs/rspamd-stats');
+    return this.object('get/logs/rspamd-stats');
   }
 
   getMailQueue(): Promise<Raw[]> {
@@ -180,7 +196,14 @@ export class MailcowService {
   }
 
   getFail2ban(): Promise<Raw> {
-    return this.client.get<Raw>('get/fail2ban');
+    return this.object('get/fail2ban');
+  }
+
+  /** A single-object read: anything that is not a plain object is a bad response. */
+  private async object(path: string): Promise<Raw> {
+    const r = await this.client.get<unknown>(path);
+    if (r === null || typeof r !== 'object' || Array.isArray(r)) throw new MailcowError('BAD_RESPONSE');
+    return r as Raw;
   }
 }
 

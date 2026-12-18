@@ -97,5 +97,8 @@ export function toVmail(r: Raw): McVmail {
   };
 }
 
-export const isEmptyObject = (v: unknown): boolean =>
-  v === null || v === undefined || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v as object).length === 0);
+/** A non-empty plain object, or null for anything else ({}, [], null, scalars). */
+export function asRecord(v: unknown): Raw | null {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  return Object.keys(v).length === 0 ? null : (v as Raw);
+}
