@@ -115,7 +115,7 @@ export function createDomainsRouter(deps: AppDeps & { prisma: PrismaClient }): R
       if (req.user!.role !== 'SUPER_ADMIN') throw forbidden('Only a super admin can sync all domains');
       let report: SyncReport;
       try {
-        report = await syncAllDomains({ prisma, mailcow: requireMailcow(deps), now: deps.now });
+        report = await syncAllDomains({ prisma, mailcow: requireMailcow(deps), now: deps.now, logger: req.log });
       } catch (e) {
         await failed(req, 'domain.sync_all', e, null);
         throw e;

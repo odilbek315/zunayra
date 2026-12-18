@@ -1,6 +1,7 @@
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MailcowClient } from '../../src/mailcow/client.js';
+import { MailcowError } from '../../src/mailcow/errors.js';
 import { MailcowService } from '../../src/mailcow/service.js';
 import { syncAllDomains, syncDomain, type SyncReport } from '../../src/modules/sync/sync.service.js';
 import { resetDb, testPrisma } from '../helpers/db.js';
@@ -121,7 +122,81 @@ describe('syncDomain', () => {
   });
 });
 
+describe('syncDomain: alias identity and partial failures', () => {
+  it('an alias whose address changed under the same Mailcow id is updated in place, repeatedly', async () => {
+    const d = await domain('r.uz');
+    const al = await mailcow.addAlias({ address: 'old@r.uz', goto: ['x@other.uz'], active: true });
+    await syncDomain(deps(), d.id);
+    const row = await testPrisma.mailAlias.findUniqueOrThrow({ where: { address: 'old@r.uz' } });
+
+    // Mailcow edit/alias can change the address and keeps the id.
+    mock.state.aliases.find((a) => a.id === al.id)!.address = 'new@r.uz';
+    expect(await syncDomain(deps(), d.id)).toEqual({ ...zero, aliases: { created: 0, updated: 1, orphaned: 0 } });
+    expect(await testPrisma.mailAlias.findMany()).toEqual([
+      expect.objectContaining({ id: row.id, address: 'new@r.uz', mailcowId: al.id, syncStatus: 'SYNCED' }),
+    ]);
+    expect(await syncDomain(deps(), d.id)).toEqual(zero);
+    expect((await testPrisma.domain.findUniqueOrThrow({ where: { id: d.id } })).syncStatus).toBe('SYNCED');
+  });
+
+  it('when another row already owns the new address, the stale id holder is orphaned and its id freed', async () => {
+    const d = await domain('c.uz');
+    const al = await mailcow.addAlias({ address: 'a1@c.uz', goto: ['x@other.uz'], active: true });
+    await syncDomain(deps(), d.id);
+    // A local row for a2 exists (e.g. created earlier, then removed from Mailcow).
+    const a2 = await testPrisma.mailAlias.create({ data: { address: 'a2@c.uz', domainId: d.id, goto: ['y@other.uz'], syncStatus: 'ORPHANED' } });
+    mock.state.aliases.find((a) => a.id === al.id)!.address = 'a2@c.uz';
+
+    const r = await syncDomain(deps(), d.id);
+    expect(r.errors).toEqual([]);
+    expect(r.aliases).toEqual({ created: 0, updated: 1, orphaned: 1 });
+    expect(await testPrisma.mailAlias.findUniqueOrThrow({ where: { id: a2.id } })).toMatchObject({ mailcowId: al.id, syncStatus: 'SYNCED' });
+    expect(await testPrisma.mailAlias.findUniqueOrThrow({ where: { address: 'a1@c.uz' } })).toMatchObject({ mailcowId: null, syncStatus: 'ORPHANED' });
+    expect(await syncDomain(deps(), d.id)).toEqual(zero);
+  });
+
+  it('a failure after the domain read (listAliases) marks the domain FAILED and rethrows', async () => {
+    const d = await domain('f.uz');
+    const broken = Object.create(mailcow) as MailcowService;
+    broken.listAliases = async () => {
+      throw new MailcowError('TIMEOUT');
+    };
+    await expect(syncDomain({ prisma: testPrisma, mailcow: broken }, d.id)).rejects.toMatchObject({ code: 'MAILCOW_UNAVAILABLE' });
+    expect(await testPrisma.domain.findUniqueOrThrow({ where: { id: d.id } })).toMatchObject({
+      syncStatus: 'FAILED',
+      lastSyncError: 'Mail server is temporarily unavailable',
+    });
+  });
+
+  it('usage-only mailbox changes are written but not counted as updates', async () => {
+    const d = await domain('u.uz');
+    await mailcow.addMailbox({ localPart: 'm', domain: 'u.uz', name: 'M', password: 'Passw0rd!xyz', quotaMiB: 10, active: 1 });
+    await syncDomain(deps(), d.id);
+    const busy = Object.create(mailcow) as MailcowService;
+    busy.listMailboxes = async (name: string) =>
+      (await mailcow.listMailboxes(name)).map((m) => ({ ...m, usedBytes: 12345, messages: 7 }));
+    expect(await syncDomain({ prisma: testPrisma, mailcow: busy }, d.id)).toEqual(zero);
+    expect(await testPrisma.mailbox.findUniqueOrThrow({ where: { address: 'm@u.uz' } })).toMatchObject({ usedBytes: 12345n, messageCount: 7 });
+  });
+});
+
 describe('syncAllDomains', () => {
+  it('a domain whose listAliases throws is FAILED with an errors entry; the others still sync', async () => {
+    const bad = await domain('bad.uz');
+    const good = await domain('good.uz');
+    await testPrisma.domain.update({ where: { id: good.id }, data: { syncStatus: 'PENDING' } });
+    const broken = Object.create(mailcow) as MailcowService;
+    broken.listAliases = async (name: string) => {
+      if (name === 'bad.uz') throw new Error('boom with internals');
+      return mailcow.listAliases(name);
+    };
+    const r = await syncAllDomains({ prisma: testPrisma, mailcow: broken });
+    expect(r.errors).toEqual(['bad.uz: sync failed']);
+    expect(r.domains.updated).toBe(1);
+    expect(await testPrisma.domain.findUniqueOrThrow({ where: { id: bad.id } })).toMatchObject({ syncStatus: 'FAILED', lastSyncError: 'sync failed' });
+    expect((await testPrisma.domain.findUniqueOrThrow({ where: { id: good.id } })).syncStatus).toBe('SYNCED');
+  });
+
   it('syncs every local domain and reports unassigned Mailcow domains without importing them', async () => {
     await domain('one.uz');
     await domain('two.uz');
