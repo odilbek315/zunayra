@@ -1,0 +1,91 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import type { AppConfig } from './config.js';
+import { AppError, STATUS_BY_CODE } from './lib/errors.js';
+import { createLogger } from './logger.js';
+
+export interface AppDeps {
+  config: AppConfig;
+  // Tightened by later tasks (PrismaClient, MailcowService, DnsResolver).
+  prisma?: unknown;
+  mailcow?: unknown;
+  dns?: unknown;
+  tlsProbe?: unknown;
+  now?: () => Date;
+  rateLimits?: { globalEnabled?: boolean; loginMax?: number };
+}
+
+export const notFoundHandler: RequestHandler = (_req, res) => {
+  res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
+};
+
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  if (err instanceof AppError) {
+    const error: { code: string; message: string; details?: unknown } = { code: err.code, message: err.message };
+    if (err.details !== undefined) error.details = err.details;
+    res.status(err.status).json({ error });
+    return;
+  }
+
+  // body-parser errors (malformed JSON, oversized payload)
+  const type = (err as { type?: string } | null)?.type;
+  if (type === 'entity.parse.failed') {
+    res.status(STATUS_BY_CODE.VALIDATION_ERROR).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Malformed JSON body' },
+    });
+    return;
+  }
+  if (type === 'entity.too.large') {
+    res.status(STATUS_BY_CODE.VALIDATION_ERROR).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Request body too large' },
+    });
+    return;
+  }
+
+  req.log?.error({ err }, 'unhandled error');
+  res.status(500).json({ error: { code: 'INTERNAL', message: 'Internal server error' } });
+};
+
+export function createApp(deps: AppDeps): express.Express {
+  const { config } = deps;
+  const app = express();
+  const logger = createLogger(config.logLevel);
+
+  app.set('trust proxy', 1);
+  app.use(pinoHttp({ logger }));
+  app.use(helmet());
+  app.use(cors({ origin: config.corsOrigins, credentials: true }));
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+
+  const globalEnabled = deps.rateLimits?.globalEnabled ?? config.nodeEnv !== 'test';
+  if (globalEnabled) {
+    app.use(
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 300,
+        standardHeaders: true,
+        legacyHeaders: false,
+        handler: (_req, res) => {
+          res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many requests' } });
+        },
+      }),
+    );
+  }
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  // routers are mounted here by later tasks
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
