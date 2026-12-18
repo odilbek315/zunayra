@@ -10,7 +10,12 @@ import { DomainDetail, Domains } from './pages/Domains';
 import { Lists } from './pages/Lists';
 import { MailboxDetail, Mailboxes } from './pages/Mailboxes';
 import { Organizations } from './pages/Organizations';
-import { ComingSoon } from './pages/Placeholders';
+import { Audit } from './pages/Audit';
+import { Backups } from './pages/Backups';
+import { Monitoring } from './pages/Monitoring';
+import { Security } from './pages/Security';
+import { SettingsPage } from './pages/Settings';
+import { Statistics } from './pages/Statistics';
 import { Users } from './pages/Users';
 
 const PAGES: Record<string, React.ReactNode> = {
@@ -20,6 +25,12 @@ const PAGES: Record<string, React.ReactNode> = {
   '/mailboxes': <Mailboxes />,
   '/aliases': <Aliases />,
   '/lists': <Lists />,
+  '/monitoring': <Monitoring />,
+  '/statistics': <Statistics />,
+  '/security': <Security />,
+  '/audit': <Audit />,
+  '/backups': <Backups />,
+  '/settings': <SettingsPage />,
 };
 
 function Protected({ roles, children }: { roles?: string[]; children: React.ReactNode }) {
@@ -52,7 +63,7 @@ export function App() {
             path={n.path}
             element={
               <Protected roles={n.roles}>
-                {PAGES[n.path] ?? <ComingSoon navKey={n.key} />}
+                {PAGES[n.path]}
               </Protected>
             }
           />
