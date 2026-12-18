@@ -1,5 +1,5 @@
 # Platform API. Build context: repository root. UNTESTED (no Docker on the dev machine).
-FROM node:24-slim
+FROM node:24-trixie-slim
 # openssl: Prisma engine. postgresql-client: pg_dump for platform backups
 # (its major version must be >= the postgres server's major version).
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates postgresql-client \

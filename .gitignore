@@ -3,5 +3,6 @@ dist/
 .env
 coverage/
 *.log
-backups/
+/backups/
+apps/server/backups/
 .superpowers/
