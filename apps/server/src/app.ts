@@ -20,6 +20,7 @@ import { createOrgRouter } from './modules/organizations/org.routes.js';
 import { createMonitoringRouter } from './modules/monitoring/monitoring.routes.js';
 import { defaultTlsProbe, type TlsProbe } from './modules/monitoring/tls.js';
 import { createSecurityRouter } from './modules/security/security.routes.js';
+import { createSettingsRouters } from './modules/settings/settings.routes.js';
 import { createStatisticsRouter } from './modules/statistics/statistics.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 
@@ -114,6 +115,9 @@ export function createApp(deps: AppDeps): express.Express {
     app.use('/api/monitoring', createMonitoringRouter(d));
     app.use('/api/statistics', createStatisticsRouter(d));
     app.use('/api/security', createSecurityRouter(d));
+    const { settings, webmail } = createSettingsRouters(d);
+    app.use('/api/settings', settings);
+    app.use('/api/webmail', webmail);
   }
 
   app.use(notFoundHandler);
