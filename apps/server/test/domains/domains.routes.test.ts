@@ -284,7 +284,7 @@ describe('GET /api/domains/:id', () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ id: d.id, name: 'live.uz', mailboxCount: 0, mailcowStatus: 'ok' });
     expect(r.body.mailcow).toMatchObject({ mailboxCount: 1, aliasCount: 0 });
-    expect(typeof r.body.mailcow.usedBytes).toBe('number');
+    expect(typeof r.body.mailcow.usedBytes).toBe('string');
   });
 
   it('Mailcow down -> 200 with local data and mailcowStatus unavailable', async () => {

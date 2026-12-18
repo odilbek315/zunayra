@@ -129,7 +129,7 @@ export function createAliasesRouter(deps: AppDeps & { prisma: PrismaClient }): R
         throw e;
       }
       await write(req, 'alias.delete', 'SUCCESS', a.domain.organizationId, a.id, { address: a.address });
-      res.json({ message: 'Alias deleted' });
+      res.status(204).end();
     }),
   );
 

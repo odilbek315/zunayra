@@ -138,6 +138,18 @@ describe('auth routes', () => {
     expect(JSON.stringify(rows)).not.toContain(SUPER_ADMIN.password);
   });
 
+  it('/me includes the organization', async () => {
+    const app = createTestApp();
+    await registerSuperAdmin(app);
+    const { accessToken } = await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${accessToken}`);
+    expect(me.body.organization).toMatchObject({ name: 'Company LLC' });
+    expect(Object.keys(me.body.organization).sort()).toEqual(['id', 'name']);
+    await testPrisma.user.update({ where: { email: SUPER_ADMIN.email }, data: { organizationId: null } });
+    const me2 = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${accessToken}`);
+    expect(me2.body.organization).toBeNull();
+  });
+
   it('/me requires a valid token and returns the user', async () => {
     const app = createTestApp();
     await registerSuperAdmin(app);
@@ -215,14 +227,17 @@ describe('auth routes', () => {
     await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
     const list = await request(app).get('/api/auth/sessions').set('Authorization', `Bearer ${a.accessToken}`);
     expect(list.status).toBe(200);
-    expect(list.body).toHaveLength(2);
-    expect(Object.keys(list.body[0]).sort()).toEqual(['createdAt', 'expiresAt', 'id', 'ip', 'userAgent']);
+    expect(list.body.items).toHaveLength(2);
+    expect(Object.keys(list.body.items[0]).sort()).toEqual(['createdAt', 'current', 'expiresAt', 'id', 'ip', 'userAgent']);
+    const withCookie = await request(app).get('/api/auth/sessions').set('Authorization', `Bearer ${a.accessToken}`).set('Cookie', a.cookie);
+    expect(withCookie.body.items.filter((s: { current: boolean }) => s.current)).toHaveLength(1);
+    expect(list.body.items.every((s: { current: boolean }) => s.current === false)).toBe(true);
 
-    const id = list.body[0].id as string;
+    const id = list.body.items[0].id as string;
     expect((await request(app).delete(`/api/auth/sessions/${id}`).set('Authorization', `Bearer ${a.accessToken}`)).status).toBe(204);
     expect((await request(app).delete(`/api/auth/sessions/${id}`).set('Authorization', `Bearer ${a.accessToken}`)).status).toBe(404);
     const after = await request(app).get('/api/auth/sessions').set('Authorization', `Bearer ${a.accessToken}`);
-    expect(after.body).toHaveLength(1);
+    expect(after.body.items).toHaveLength(1);
 
     // another user's session is a 404
     const other = await testPrisma.user.create({
@@ -258,7 +273,7 @@ describe('auth routes', () => {
 
     const l2 = await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
     const list = await request(app).get('/api/auth/sessions').set('Authorization', `Bearer ${l2.accessToken}`);
-    const id = list.body[0].id as string;
+    const id = list.body.items[0].id as string;
     await request(app).delete(`/api/auth/sessions/${id}`).set('Authorization', `Bearer ${l2.accessToken}`);
     await request(app).delete(`/api/auth/sessions/${id}`).set('Authorization', `Bearer ${l2.accessToken}`);
     const rows = await testPrisma.auditLog.findMany({ where: { action: 'auth.session.revoke' }, orderBy: { createdAt: 'asc' } });

@@ -39,6 +39,26 @@ describe('organizations routes', () => {
     expect(dup.status).toBe(409);
   });
 
+  it('inactive org blocks its users (login, access token, refresh); SUPER_ADMIN exempt', async () => {
+    const { app, sa } = await setup();
+    const org = await testPrisma.organization.create({ data: { name: 'Blocked', slug: 'blocked' } });
+    const u = await createUserAndLogin(app, 'ADMIN', org.id);
+    const login = await loginAs(app, u.user.email, u.password);
+    const off = await request(app).put(`/api/organizations/${org.id}`).set(auth(sa)).send({ isActive: false });
+    expect(off.status).toBe(200);
+    expect(await testPrisma.refreshToken.count({ where: { userId: u.user.id, revokedAt: null } })).toBe(0);
+    expect((await request(app).get('/api/auth/me').set(auth(u.token))).status).toBe(401);
+    expect((await request(app).post('/api/auth/refresh').set('Cookie', login.cookie)).status).toBe(401);
+    const bad = await request(app).post('/api/auth/login').send({ email: u.user.email, password: u.password });
+    expect(bad.status).toBe(401);
+    expect(bad.body.error.message).toBe('Invalid email or password');
+    // SUPER_ADMIN's own org inactive: still works
+    const own = await testPrisma.organization.findFirstOrThrow({ orderBy: { createdAt: 'asc' } });
+    await testPrisma.organization.update({ where: { id: own.id }, data: { isActive: false } });
+    expect((await request(app).get('/api/auth/me').set(auth(sa))).status).toBe(200);
+    await expect(loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password)).resolves.toBeDefined();
+  });
+
   it('delete needs confirm, 409 when org has domains, succeeds when empty', async () => {
     const { app, sa } = await setup();
     const o = (await request(app).post('/api/organizations').set(auth(sa)).send({ name: 'Temp' })).body;

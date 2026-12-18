@@ -320,8 +320,7 @@ describe('DELETE /api/mailboxes/:id', () => {
       ],
     });
     const r = await request(app).delete(`/api/mailboxes/${id}`).set(auth(sa)).send({ confirm: 'info@company.uz' });
-    expect(r.status).toBe(200);
-    expect(r.body.message).toMatch(/all stored mail deleted/);
+    expect(r.status).toBe(204);
     expect(mock.state.mailboxes.has('info@company.uz')).toBe(false);
     expect(await testPrisma.mailbox.count()).toBe(1);
     const sole = await testPrisma.mailAlias.findUniqueOrThrow({ where: { address: 'sole@company.uz' } });

@@ -151,7 +151,7 @@ export function createDlRouter(deps: AppDeps & { prisma: PrismaClient }): Router
         throw e;
       }
       await write(req, 'distribution_list.delete', 'SUCCESS', d.domain.organizationId, d.id, { name: d.name, address: d.alias.address });
-      res.json({ message: 'Distribution list deleted' });
+      res.status(204).end();
     }),
   );
 

@@ -10,7 +10,7 @@ import { createLogger } from '../src/logger.js';
 import { MailcowClient } from '../src/mailcow/client.js';
 import { MailcowService } from '../src/mailcow/service.js';
 import { createAlias } from '../src/modules/aliases/aliases.service.js';
-import { hashPassword } from '../src/modules/auth/password.js';
+import { hashPassword, passwordPolicy } from '../src/modules/auth/password.js';
 import type { AuthUser } from '../src/modules/auth/middleware.js';
 import { createDl } from '../src/modules/distribution-lists/dl.service.js';
 import { createDomain } from '../src/modules/domains/domains.service.js';
@@ -35,6 +35,8 @@ async function main(): Promise<void> {
   const password = process.env.SEED_ADMIN_PASSWORD;
   if (!password) fail('SEED_ADMIN_PASSWORD is required (see apps/server/.env.example)');
 
+  if (!passwordPolicy.safeParse(password).success) fail('SEED_ADMIN_PASSWORD does not satisfy the password policy');
+
   const config = loadConfig(process.env);
   const prisma = new PrismaClient();
   const mailcow = new MailcowService(new MailcowClient({ ...config.mailcow, logger: createLogger('silent') }));
@@ -54,7 +56,7 @@ async function main(): Promise<void> {
     const admin =
       (await prisma.user.findUnique({ where: { email: adminEmail } })) ??
       (await prisma.user.create({
-        data: { email: adminEmail, name: 'Demo Admin', role: 'SUPER_ADMIN', passwordHash: await hashPassword(password) },
+        data: { email: adminEmail, name: 'Demo Admin', role: 'SUPER_ADMIN', passwordHash: await hashPassword(password), organizationId: org.id },
       }));
     const actor: AuthUser = { id: admin.id, email: admin.email, role: admin.role, organizationId: admin.organizationId };
     const deps = { prisma, mailcow };

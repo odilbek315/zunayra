@@ -206,7 +206,10 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
     asyncHandler(async (req, res) => {
       const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
       if (!user) throw new AppError('UNAUTHORIZED', 'Authentication required');
-      res.json({ user: toPublicUser(user) });
+      const organization = user.organizationId
+        ? await prisma.organization.findUnique({ where: { id: user.organizationId }, select: { id: true, name: true } })
+        : null;
+      res.json({ user: toPublicUser(user), organization });
     }),
   );
 
@@ -248,12 +251,16 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
     '/sessions',
     auth,
     asyncHandler(async (req, res) => {
+      const presented = (req.cookies as Record<string, unknown> | undefined)?.[COOKIE];
+      const currentHash = typeof presented === 'string' && presented ? hashToken(presented) : null;
       const rows = await prisma.refreshToken.findMany({
         where: { userId: req.user!.id, revokedAt: null, expiresAt: { gt: now() } },
         orderBy: { createdAt: 'desc' },
-        select: { id: true, userAgent: true, ip: true, createdAt: true, expiresAt: true },
+        select: { id: true, userAgent: true, ip: true, createdAt: true, expiresAt: true, tokenHash: true },
       });
-      res.json(rows);
+      res.json({
+        items: rows.map(({ tokenHash, ...r }) => ({ ...r, current: tokenHash === currentHash })),
+      });
     }),
   );
 

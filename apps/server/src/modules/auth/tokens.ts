@@ -90,7 +90,7 @@ export async function rotateRefreshToken(
   const now = meta.now ?? new Date();
   const old = await prisma.refreshToken.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: true },
+    include: { user: { include: { organization: { select: { isActive: true } } } } },
   });
   if (!old) throw unauthorized();
 
@@ -101,6 +101,7 @@ export async function rotateRefreshToken(
   }
   if (old.expiresAt <= now) throw unauthorized();
   if (!old.user.isActive) throw unauthorized();
+  if (old.user.role !== 'SUPER_ADMIN' && old.user.organization?.isActive === false) throw unauthorized();
 
   // Atomically claim the token so concurrent replays cannot both succeed.
   const claimed = await prisma.refreshToken.updateMany({
@@ -113,5 +114,6 @@ export async function rotateRefreshToken(
   }
   const issued = await issueRefreshToken(prisma, old.userId, old.familyId, meta);
   await prisma.refreshToken.update({ where: { id: old.id }, data: { replacedById: issued.record.id } });
-  return { user: old.user, token: issued.token };
+  const { organization: _org, ...user } = old.user;
+  return { user, token: issued.token };
 }

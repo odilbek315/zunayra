@@ -55,7 +55,7 @@ describe('GET /api/statistics/overview', () => {
       domains: 2,
       mailboxes: { total: 3, active: 2, disabled: 1 },
       aliases: 2,
-      storage: { quotaMiBTotal: 300, usedBytesTotal: 15000 },
+      storage: { quotaMiBTotal: 300, usedBytesTotal: '15000' },
       queue: { total: 2, deferred: 1 },
       traffic24h: { sent: 1, received: 2, spam: 0, rejected: 1 },
       failedDeliveries: 3,
@@ -71,7 +71,7 @@ describe('GET /api/statistics/overview', () => {
       domains: 1,
       mailboxes: { total: 2, active: 1, disabled: 1 },
       aliases: 1,
-      storage: { quotaMiBTotal: 200, usedBytesTotal: 6000 },
+      storage: { quotaMiBTotal: 200, usedBytesTotal: '6000' },
       queue: null,
       traffic24h: { sent: 1, received: 1, spam: 0, rejected: 0 },
       failedDeliveries: 1,
@@ -117,10 +117,10 @@ describe('GET /api/statistics/mailboxes', () => {
   it('top 10 and per-domain, scoped', async () => {
     const { app, sa, admin } = await setup();
     const all = await request(app).get('/api/statistics/mailboxes').set(auth(sa));
-    expect(all.body.top[0]).toMatchObject({ address: 'b1@b.uz', usedBytes: 9000 });
+    expect(all.body.top[0]).toMatchObject({ address: 'b1@b.uz', usedBytes: '9000' });
     expect(all.body.perDomain).toEqual([
-      { domain: 'a.uz', mailboxes: 2, usedBytes: 6000, quotaMiB: 200 },
-      { domain: 'b.uz', mailboxes: 1, usedBytes: 9000, quotaMiB: 100 },
+      { domain: 'a.uz', mailboxes: 2, usedBytes: '6000', quotaMiB: 200 },
+      { domain: 'b.uz', mailboxes: 1, usedBytes: '9000', quotaMiB: 100 },
     ]);
     const mine = await request(app).get('/api/statistics/mailboxes').set(auth(admin));
     expect(mine.body.top.map((m: { address: string }) => m.address)).toEqual(['a2@a.uz', 'a1@a.uz']);

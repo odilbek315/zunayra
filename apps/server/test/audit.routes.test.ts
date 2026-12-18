@@ -53,6 +53,11 @@ describe('GET /api/audit-logs', () => {
     expect(await q('actorId=u1')).toEqual(['a.one']);
     expect(await q('entityType=User')).toEqual(['b.one']);
     expect(await q('from=2026-02-01T00:00:00Z&to=2026-03-15T00:00:00Z')).toEqual(['b.one', 'a.two']);
+    // date-only bounds are whole UTC days, inclusive
+    expect(await q('from=2026-02-01&to=2026-02-01')).toEqual(['a.two']);
+    expect(await q('to=2026-03-01')).toEqual(['b.one', 'a.two', 'a.one']);
+    expect(await q('from=2026-03-01')).toEqual(['n.one', 'b.one']);
+    expect((await request(app).get('/api/audit-logs?from=nope').set(auth(sa))).status).toBe(400);
     expect((await request(app).get('/api/audit-logs?result=BAD').set(auth(sa))).status).toBe(400);
   });
 

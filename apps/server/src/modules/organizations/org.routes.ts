@@ -98,7 +98,16 @@ export function createOrgRouter(deps: AppDeps & { prisma: PrismaClient }): Route
         const existing = await prisma.organization.findUnique({ where: { id } });
         if (!existing) throw notFound('Organization not found');
         try {
-          org = await prisma.organization.update({ where: { id }, data: body });
+          org = await prisma.$transaction(async (tx) => {
+            const updated = await tx.organization.update({ where: { id }, data: body });
+            if (body.isActive === false) {
+              await tx.refreshToken.updateMany({
+                where: { revokedAt: null, user: { organizationId: id, role: { not: 'SUPER_ADMIN' } } },
+                data: { revokedAt: new Date() },
+              });
+            }
+            return updated;
+          });
         } catch (e) {
           if (isUnique(e)) throw conflict('Organization name already exists');
           throw e;

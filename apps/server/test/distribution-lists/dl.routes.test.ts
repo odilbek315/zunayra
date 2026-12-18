@@ -158,7 +158,7 @@ describe('distribution lists', () => {
     const d = await mkDomain(app, sa);
     const id = (await mkDl(app, sa, d.id)).body.id as string;
     expect((await request(app).delete(`/api/distribution-lists/${id}`).set(auth(sa)).send({ confirm: 'nope' })).status).toBe(400);
-    expect((await request(app).delete(`/api/distribution-lists/${id}`).set(auth(sa)).send({ confirm: 'Sales' })).status).toBe(200);
+    expect((await request(app).delete(`/api/distribution-lists/${id}`).set(auth(sa)).send({ confirm: 'Sales' })).status).toBe(204);
     expect(await svc.getAlias('sales@company.uz')).toBeNull();
     expect(await testPrisma.distributionList.count()).toBe(0);
     expect(await testPrisma.mailAlias.count()).toBe(0);

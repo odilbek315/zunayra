@@ -62,7 +62,7 @@ export function createStatisticsRouter(deps: AppDeps & { prisma: PrismaClient })
         domains: domains.length,
         mailboxes: { total: mailboxTotal, active: mailboxActive, disabled: mailboxTotal - mailboxActive },
         aliases,
-        storage: { quotaMiBTotal: sums._sum.quotaMiB ?? 0, usedBytesTotal: Number(sums._sum.usedBytes ?? 0n) },
+        storage: { quotaMiBTotal: sums._sum.quotaMiB ?? 0, usedBytesTotal: (sums._sum.usedBytes ?? 0n).toString() },
         queue,
         traffic24h,
         failedDeliveries,
@@ -98,16 +98,16 @@ export function createStatisticsRouter(deps: AppDeps & { prisma: PrismaClient })
       const top = [...rows]
         .sort((a, b) => (a.usedBytes === b.usedBytes ? 0 : a.usedBytes > b.usedBytes ? -1 : 1))
         .slice(0, 10)
-        .map((m) => ({ address: m.address, domain: m.domain.name, usedBytes: Number(m.usedBytes), quotaMiB: m.quotaMiB }));
-      const per = new Map<string, { domain: string; mailboxes: number; usedBytes: number; quotaMiB: number }>();
+        .map((m) => ({ address: m.address, domain: m.domain.name, usedBytes: m.usedBytes.toString(), quotaMiB: m.quotaMiB }));
+      const per = new Map<string, { domain: string; mailboxes: number; usedBytes: bigint; quotaMiB: number }>();
       for (const m of rows) {
-        const e = per.get(m.domain.name) ?? { domain: m.domain.name, mailboxes: 0, usedBytes: 0, quotaMiB: 0 };
+        const e = per.get(m.domain.name) ?? { domain: m.domain.name, mailboxes: 0, usedBytes: 0n, quotaMiB: 0 };
         e.mailboxes++;
-        e.usedBytes += Number(m.usedBytes);
+        e.usedBytes += m.usedBytes;
         e.quotaMiB += m.quotaMiB;
         per.set(m.domain.name, e);
       }
-      res.json({ top, perDomain: [...per.values()].sort((a, b) => a.domain.localeCompare(b.domain)) });
+      res.json({ top, perDomain: [...per.values()].map((e) => ({ ...e, usedBytes: e.usedBytes.toString() })).sort((a, b) => a.domain.localeCompare(b.domain)) });
     }),
   );
 

@@ -195,7 +195,7 @@ describe('aliases', () => {
     const d = await mkDomain(app, sa);
     const id = (await mkAlias(app, sa, d.id, 'sales@company.uz', ['a@company.uz'])).body.id as string;
     expect((await request(app).delete(`/api/aliases/${id}`).set(auth(sa)).send({})).status).toBe(400);
-    expect((await request(app).delete(`/api/aliases/${id}`).set(auth(sa)).send({ confirm: 'sales@company.uz' })).status).toBe(200);
+    expect((await request(app).delete(`/api/aliases/${id}`).set(auth(sa)).send({ confirm: 'sales@company.uz' })).status).toBe(204);
     expect(await svc.getAlias('sales@company.uz')).toBeNull();
     expect(await testPrisma.mailAlias.count()).toBe(0);
   });

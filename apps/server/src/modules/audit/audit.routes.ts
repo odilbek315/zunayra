@@ -7,13 +7,29 @@ import { pageArgs, paginationQuery, toPage } from '../../lib/pagination.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requirePermission } from '../authz/permissions.js';
 
+/** A date-only value (YYYY-MM-DD) means start/end of that UTC day (inclusive); datetimes are unchanged. */
+function dateBound(edge: 'start' | 'end') {
+  return z
+    .string()
+    .min(1)
+    .transform((v, ctx) => {
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}Z` : v);
+      if (Number.isNaN(d.getTime())) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid date' });
+        return z.NEVER;
+      }
+      return d;
+    })
+    .optional();
+}
+
 const querySchema = paginationQuery.extend({
   action: z.string().min(1).max(100).optional(),
   entityType: z.string().min(1).max(100).optional(),
   actorId: z.string().min(1).max(64).optional(),
   result: z.enum(['SUCCESS', 'FAILURE']).optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  from: dateBound('start'),
+  to: dateBound('end'),
 });
 
 export function createAuditRouter(deps: AppDeps & { prisma: PrismaClient }): Router {

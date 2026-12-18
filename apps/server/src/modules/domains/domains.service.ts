@@ -142,7 +142,7 @@ export async function createDomain(
 
 export interface DomainDetail extends DomainListItem {
   mailcowStatus: 'ok' | 'missing' | 'unavailable';
-  mailcow: { active: boolean; usedBytes: number; mailboxCount: number; aliasCount: number } | null;
+  mailcow: { active: boolean; usedBytes: string; mailboxCount: number; aliasCount: number } | null;
 }
 
 /** Local row + live Mailcow numbers. Mailcow trouble degrades to local data, never a 503. */
@@ -159,7 +159,7 @@ export async function getDomainDetail(deps: DomainDeps, domain: Domain): Promise
     return {
       ...base,
       mailcowStatus: 'ok',
-      mailcow: { active: mc.active, usedBytes: mc.usedBytes, mailboxCount: mc.mailboxCount, aliasCount: mc.aliasCount },
+      mailcow: { active: mc.active, usedBytes: BigInt(Math.max(0, Math.round(mc.usedBytes))).toString(), mailboxCount: mc.mailboxCount, aliasCount: mc.aliasCount },
     };
   } catch (e) {
     if (e instanceof MailcowError) return { ...base, mailcowStatus: 'unavailable', mailcow: null };

@@ -19,7 +19,6 @@ import {
   type UpdateMailboxInput,
 } from './mailboxes.schemas.js';
 import {
-  DELETE_NOTE,
   LocalWriteError,
   createMailbox,
   deleteMailbox,
@@ -190,7 +189,7 @@ export function createMailboxesRouter(deps: AppDeps & { prisma: PrismaClient }):
         throw e;
       }
       await write(req, 'mailbox.delete', 'SUCCESS', m.domain.organizationId, m.id, { address: m.address });
-      res.json({ message: DELETE_NOTE });
+      res.status(204).end();
     }),
   );
 

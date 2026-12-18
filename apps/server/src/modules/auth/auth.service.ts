@@ -44,14 +44,16 @@ let dummyHash: Promise<string> | undefined;
 
 /** Returns the user on success, null on any failure (unknown email, bad password, inactive). */
 export async function authenticate(prisma: PrismaClient, email: string, password: string): Promise<User | null> {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({ where: { email }, include: { organization: { select: { isActive: true } } } });
   if (!user) {
     dummyHash ??= hashPassword('dummy-password-for-timing-1');
     await verifyPassword(await dummyHash, password);
     return null;
   }
   const ok = await verifyPassword(user.passwordHash, password);
-  return ok && user.isActive ? user : null;
+  if (!ok || !user.isActive || (user.role !== 'SUPER_ADMIN' && user.organization?.isActive === false)) return null;
+  const { organization: _org, ...plain } = user;
+  return plain;
 }
 
 export async function changePassword(
