@@ -2,9 +2,9 @@
 
 Mail administration panel for a Mailcow server (domains, mailboxes, aliases, distribution lists, monitoring, statistics, security, audit log).
 
-Status: backend core (Plan 1). The frontend and production deployment docs come later.
+Stack: Express + Prisma/PostgreSQL API (`apps/server`), React client (`apps/client`), and a mock Mailcow for development (`apps/mailcow-mock`).
 
-> Local development uses a **mock Mailcow** (`apps/mailcow-mock`), not a real mail server. Documentation for deploying against a real Mailcow installation will be added later.
+> **Honest status.** Development and tests use the **mock Mailcow**. Docker and Mailcow could NOT be run on the development machine (Windows, no Docker), so the Dockerfiles, `docker-compose.yml`, nginx config and cron script are **untested**. Real email delivery needs a public IP, open port 25, a PTR record and provider permission, and was **not verified**.
 
 ## Prerequisites
 
@@ -57,3 +57,21 @@ Starts the mock Mailcow on port 8899 and the API server on the `PORT` from `.env
 npm test
 npm run typecheck
 ```
+
+## Documentation
+[Architecture](docs/ARCHITECTURE.md) | [Mailcow installation](docs/MAILCOW-INSTALLATION.md) | [DNS](docs/DNS-CONFIGURATION.md) | [Mailbox management](docs/MAILBOX-MANAGEMENT.md) | [API](docs/API.md) | [Security](docs/SECURITY.md) | [Backup/restore](docs/BACKUP-RESTORE.md) | [Deployment](docs/DEPLOYMENT.md) | [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+## Deployment (summary)
+Mailcow runs as its own stack (`mail.company.uz`); the platform is a separate compose project (`docker-compose.yml`, `docker/`, `infrastructure/`) on port 8443 (`admin.company.uz`). Copy `.env.production.example` to `.env.production`, then `docker compose --env-file .env.production up -d --build`. The server runs `prisma migrate deploy` on start. Details and caveats: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Known limitations
+- A mailbox address cannot be renamed (create a new mailbox and migrate).
+- After logout or a password change, an access token stays valid until it expires (up to 15 minutes).
+- Deactivating an organization does not block its existing users.
+- Domains that exist only in Mailcow are not adopted automatically; IDN (punycode) domains are rejected.
+- Quota and limit checks are not atomic under concurrent requests; Mailcow's own limits are the final guard.
+- Statistics and the overview read Mailcow logs and load data in memory; on very busy servers they can be slow.
+- DNS check: SPF must match the expected form exactly (extra mechanisms show as INVALID).
+- Some login attempts rejected early (400/429) and middleware-level 403s are not written to the audit log.
+- Mailcow API behaviour on versions older than `2026-12a` was not checked.
+- No restore was ever tested; there is no restore endpoint.

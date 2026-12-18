@@ -1,0 +1,57 @@
+# Zunayra platform (server + web + postgres). Separate from Mailcow: own project, own network,
+# own port (8443). Do NOT edit Mailcow's docker-compose.yml. UNTESTED: no Docker on the dev machine.
+name: zunayra
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zunayra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: zunayra
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zunayra -d zunayra"]
+      interval: 10s
+      retries: 5
+    networks: [platform]
+
+  server:
+    build: { context: ., dockerfile: docker/server.Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgresql://zunayra:${POSTGRES_PASSWORD}@postgres:5432/zunayra
+      NODE_ENV: production
+      PORT: "4000"
+      BACKUP_DIR: /backups
+      MAILCOW_BACKUP_STATUS_FILE: /mailcow-backup/status.json
+      TRUST_PROXY: "1"   # exactly one proxy hop: the web container
+    volumes:
+      - platform-backups:/backups
+      - /var/backups/mailcow:/mailcow-backup:ro   # status.json written by the host cron script
+    networks: [platform]    # no published port: reachable only through "web"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      start_period: 40s
+
+  web:
+    build: { context: ., dockerfile: docker/client.Dockerfile }
+    restart: unless-stopped
+    depends_on: [server]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro    # fullchain.pem + privkey.pem for admin.company.uz
+    networks: [platform]
+
+networks:
+  platform:
+
+volumes:
+  pgdata:
+  platform-backups:
