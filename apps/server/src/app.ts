@@ -11,6 +11,7 @@ import { createLogger } from './logger.js';
 import type { MailcowService } from './mailcow/service.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createDomainsRouter } from './modules/domains/domains.routes.js';
 import { createOrgRouter } from './modules/organizations/org.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 
@@ -96,6 +97,7 @@ export function createApp(deps: AppDeps): express.Express {
     app.use('/api/organizations', createOrgRouter(d));
     app.use('/api/users', createUsersRouter(d));
     app.use('/api/audit-logs', createAuditRouter(d));
+    app.use('/api/domains', createDomainsRouter(d));
   }
 
   app.use(notFoundHandler);
