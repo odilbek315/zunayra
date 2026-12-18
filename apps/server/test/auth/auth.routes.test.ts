@@ -173,4 +173,36 @@ describe('auth routes', () => {
     });
     expect((await request(app).delete(`/api/auth/sessions/${foreign.id}`).set('Authorization', `Bearer ${a.accessToken}`)).status).toBe(404);
   });
+
+  it('audits refresh reuse, logout and session revoke without leaking tokens', async () => {
+    const app = createTestApp();
+    await registerSuperAdmin(app);
+    const { cookie, accessToken } = await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
+    const r1 = await request(app).post('/api/auth/refresh').set('Cookie', cookie);
+    const newCookie = (r1.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+    await request(app).post('/api/auth/refresh').set('Cookie', cookie); // replay
+    const reuse = await testPrisma.auditLog.findMany({ where: { action: 'auth.refresh.reuse' } });
+    expect(reuse).toHaveLength(1);
+    expect(reuse[0]!.result).toBe('FAILURE');
+    expect(reuse[0]!.entityId).toBeTruthy();
+    const raw = (c: string) => c.split('=')[1]!;
+    expect(JSON.stringify(reuse)).not.toContain(raw(cookie));
+    expect(JSON.stringify(reuse)).not.toContain(raw(newCookie));
+
+    await request(app).post('/api/auth/refresh'); // no cookie: no row, no crash
+    const l = await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
+    expect((await request(app).post('/api/auth/logout').set('Cookie', l.cookie)).status).toBe(204);
+    expect(await testPrisma.auditLog.count({ where: { action: 'auth.logout', result: 'SUCCESS' } })).toBe(1);
+    await request(app).post('/api/auth/refresh').set('Cookie', l.cookie);
+    expect(await testPrisma.auditLog.count({ where: { action: 'auth.refresh.reuse' } })).toBe(2);
+
+    const l2 = await loginAs(app, SUPER_ADMIN.email, SUPER_ADMIN.password);
+    const list = await request(app).get('/api/auth/sessions').set('Authorization', `Bearer ${l2.accessToken}`);
+    const id = list.body[0].id as string;
+    await request(app).delete(`/api/auth/sessions/${id}`).set('Authorization', `Bearer ${l2.accessToken}`);
+    await request(app).delete(`/api/auth/sessions/${id}`).set('Authorization', `Bearer ${l2.accessToken}`);
+    const rows = await testPrisma.auditLog.findMany({ where: { action: 'auth.session.revoke' }, orderBy: { createdAt: 'asc' } });
+    expect(rows.map((r) => r.result)).toEqual(['SUCCESS', 'FAILURE']);
+    expect(accessToken).toBeTruthy();
+  });
 });

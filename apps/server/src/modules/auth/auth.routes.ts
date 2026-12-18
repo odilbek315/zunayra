@@ -9,7 +9,7 @@ import { audit } from '../audit/audit.service.js';
 import { changePassword, authenticate, registerFirstUser, toPublicUser } from './auth.service.js';
 import { changePasswordSchema, loginSchema, registerSchema, sessionIdParams } from './auth.schemas.js';
 import { requireAuth } from './middleware.js';
-import { hashToken, issueRefreshToken, rotateRefreshToken, signAccessToken } from './tokens.js';
+import { RefreshReuseError, hashToken, issueRefreshToken, rotateRefreshToken, signAccessToken } from './tokens.js';
 import type { PrismaClient } from '@prisma/client';
 
 const COOKIE = 'refresh_token';
@@ -132,6 +132,28 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
         res.json({ accessToken: signAccessToken(user, config) });
       } catch (e) {
         clearCookie(res);
+        if (e instanceof RefreshReuseError) {
+          await audit.record(prisma, {
+            actor: null,
+            actorEmail: 'unknown',
+            action: 'auth.refresh.reuse',
+            entityType: 'RefreshTokenFamily',
+            entityId: e.familyId,
+            result: 'FAILURE',
+            details: { userId: e.userId },
+            ip: req.ip,
+          });
+        } else if (e instanceof AppError) {
+          await audit.record(prisma, {
+            actor: null,
+            actorEmail: 'unknown',
+            action: 'auth.refresh',
+            entityType: 'RefreshToken',
+            result: 'FAILURE',
+            details: { code: e.code },
+            ip: req.ip,
+          });
+        }
         throw e;
       }
     }),
@@ -142,10 +164,24 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
     asyncHandler(async (req, res) => {
       const presented = (req.cookies as Record<string, unknown> | undefined)?.[COOKIE];
       if (typeof presented === 'string' && presented) {
-        await prisma.refreshToken.updateMany({
-          where: { tokenHash: hashToken(presented), revokedAt: null },
-          data: { revokedAt: now() },
+        const row = await prisma.refreshToken.findUnique({
+          where: { tokenHash: hashToken(presented) },
+          include: { user: true },
         });
+        if (row) {
+          await prisma.refreshToken.updateMany({
+            where: { id: row.id, revokedAt: null },
+            data: { revokedAt: now() },
+          });
+          await audit.record(prisma, {
+            actor: row.user,
+            action: 'auth.logout',
+            entityType: 'RefreshToken',
+            entityId: row.id,
+            result: 'SUCCESS',
+            ip: req.ip,
+          });
+        }
       }
       clearCookie(res);
       res.status(204).end();
@@ -219,7 +255,26 @@ export function createAuthRouter(deps: AppDeps & { prisma: PrismaClient }): Rout
         where: { id, userId: req.user!.id, revokedAt: null },
         data: { revokedAt: now() },
       });
-      if (r.count === 0) throw notFound('Session not found');
+      if (r.count === 0) {
+        await audit.record(prisma, {
+          actor: req.user!,
+          action: 'auth.session.revoke',
+          entityType: 'RefreshToken',
+          entityId: id,
+          result: 'FAILURE',
+          details: { code: 'NOT_FOUND' },
+          ip: req.ip,
+        });
+        throw notFound('Session not found');
+      }
+      await audit.record(prisma, {
+        actor: req.user!,
+        action: 'auth.session.revoke',
+        entityType: 'RefreshToken',
+        entityId: id,
+        result: 'SUCCESS',
+        ip: req.ip,
+      });
       res.status(204).end();
     }),
   );

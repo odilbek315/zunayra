@@ -20,6 +20,16 @@ export interface TokenMeta {
 
 type TokenConfig = Pick<AppConfig, 'jwtAccessSecret' | 'accessTokenTtlSec'>;
 
+/** Thrown on refresh-token reuse; familyId/userId are NOT part of the HTTP response. */
+export class RefreshReuseError extends AppError {
+  constructor(
+    readonly familyId: string,
+    readonly userId: string,
+  ) {
+    super('UNAUTHORIZED', 'Invalid or expired token');
+  }
+}
+
 const unauthorized = (msg = 'Invalid or expired token') => new AppError('UNAUTHORIZED', msg);
 
 export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
@@ -87,7 +97,7 @@ export async function rotateRefreshToken(
   if (old.revokedAt || old.replacedById) {
     // Reuse of an already-rotated/revoked token: assume theft, kill the whole family.
     await revokeFamily(prisma, old.familyId, now);
-    throw unauthorized();
+    throw new RefreshReuseError(old.familyId, old.userId);
   }
   if (old.expiresAt <= now) throw unauthorized();
   if (!old.user.isActive) throw unauthorized();
@@ -99,7 +109,7 @@ export async function rotateRefreshToken(
   });
   if (claimed.count === 0) {
     await revokeFamily(prisma, old.familyId, now);
-    throw unauthorized();
+    throw new RefreshReuseError(old.familyId, old.userId);
   }
   const issued = await issueRefreshToken(prisma, old.userId, old.familyId, meta);
   await prisma.refreshToken.update({ where: { id: old.id }, data: { replacedById: issued.record.id } });
