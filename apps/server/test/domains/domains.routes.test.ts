@@ -107,7 +107,7 @@ describe('POST /api/domains', () => {
       syncStatus: 'SYNCED',
     });
     expect(r.body.warnings).toBeUndefined();
-    expect(r.body.dnsRecords).toBeUndefined();
+    expect(r.body.dnsRecords).toHaveLength(8);
     expect(mock.state.domains.get('company.uz')).toMatchObject({ quota: 10240, maxquota: 5120, defquota: 1024, mailboxes: 50 });
     const add = sent.find((s) => s.path === 'add/domain');
     expect(add?.body).toMatchObject({ domain: 'company.uz', restart_sogo: 1, dkim_selector: 'dkim', key_size: 2048 });

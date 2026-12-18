@@ -6,6 +6,9 @@ import { asyncHandler, validate } from '../../lib/http.js';
 import { audit } from '../audit/audit.service.js';
 import { requireAuth } from '../auth/middleware.js';
 import { requirePermission } from '../authz/permissions.js';
+import { checkDns } from '../dns/dns-check.js';
+import { buildExpectedRecords, type DnsStatus } from '../dns/expected-records.js';
+import type { DnsResolver } from '../dns/resolver.js';
 import { loadScopedDomain } from '../authz/scope.js';
 import { syncAllDomains, syncDomain, type SyncReport } from '../sync/sync.service.js';
 import {
@@ -38,8 +41,23 @@ const summary = (r: SyncReport) => ({
   errorCount: r.errors.length,
 });
 
-export function createDomainsRouter(deps: AppDeps & { prisma: PrismaClient }): Router {
+export function createDomainsRouter(deps: AppDeps & { prisma: PrismaClient; dns: DnsResolver }): Router {
   const { config, prisma } = deps;
+
+  /** DKIM key from Mailcow; `available:false` when Mailcow is absent or failing (never throws). */
+  const readDkim = async (name: string) => {
+    if (!deps.mailcow) return { dkim: null, available: false };
+    try {
+      return { dkim: await deps.mailcow.getDkim(name), available: true };
+    } catch {
+      return { dkim: null, available: false };
+    }
+  };
+  const expectedFor = async (name: string) => {
+    const { dkim, available } = await readDkim(name);
+    const records = buildExpectedRecords({ domain: name, mailHostname: config.mailHostname, serverIpv4: config.serverIpv4, dkim });
+    return { records, dkimUnavailable: !available };
+  };
   const router = Router();
   router.use(requireAuth(prisma, config));
 
@@ -104,7 +122,8 @@ export function createDomainsRouter(deps: AppDeps & { prisma: PrismaClient }): R
         name: domain.name,
         ...(warnings.length ? { warnings } : {}),
       });
-      res.status(201).json(warnings.length ? { domain, warnings } : { domain });
+      const { records: dnsRecords } = await expectedFor(domain.name);
+      res.status(201).json(warnings.length ? { domain, warnings, dnsRecords } : { domain, dnsRecords });
     }),
   );
 
@@ -133,6 +152,32 @@ export function createDomainsRouter(deps: AppDeps & { prisma: PrismaClient }): R
       const { id } = req.valid.params as { id: string };
       const domain = await loadScopedDomain(prisma, req.user!, id);
       res.json(await getDomainDetail(deps, domain));
+    }),
+  );
+
+  router.get(
+    '/:id/dns-records',
+    requirePermission('domain:read'),
+    validate({ params: idParams }),
+    asyncHandler(async (req, res) => {
+      const { id } = req.valid.params as { id: string };
+      const domain = await loadScopedDomain(prisma, req.user!, id);
+      res.json({ records: (await expectedFor(domain.name)).records, automatic: false, message: 'Create these records at your DNS provider' });
+    }),
+  );
+
+  router.get(
+    '/:id/dns-check',
+    requirePermission('domain:read'),
+    validate({ params: idParams }),
+    asyncHandler(async (req, res) => {
+      const { id } = req.valid.params as { id: string };
+      const domain = await loadScopedDomain(prisma, req.user!, id);
+      const { records, dkimUnavailable } = await expectedFor(domain.name);
+      const results = await checkDns(records, deps.dns, { mailHostname: config.mailHostname, serverIpv4: config.serverIpv4, dkimUnavailable });
+      const summary: Record<DnsStatus, number> = { CONFIGURED: 0, MISSING: 0, INVALID: 0, PENDING: 0, UNKNOWN: 0 };
+      for (const r of results) summary[r.status]++;
+      res.json({ checkedAt: (deps.now ?? (() => new Date()))().toISOString(), results, summary, automatic: false, message: 'Create these records at your DNS provider' });
     }),
   );
 

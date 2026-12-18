@@ -11,6 +11,7 @@ import { createLogger } from './logger.js';
 import type { MailcowService } from './mailcow/service.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createResolver, type DnsResolver } from './modules/dns/resolver.js';
 import { createDomainsRouter } from './modules/domains/domains.routes.js';
 import { createOrgRouter } from './modules/organizations/org.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
@@ -20,7 +21,7 @@ export interface AppDeps {
   // Tightened by later tasks (MailcowService, DnsResolver).
   prisma?: PrismaClient;
   mailcow?: MailcowService;
-  dns?: unknown;
+  dns?: DnsResolver;
   tlsProbe?: unknown;
   now?: () => Date;
   rateLimits?: { globalEnabled?: boolean; loginMax?: number };
@@ -92,7 +93,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   // routers are mounted here by later tasks
   if (deps.prisma) {
-    const d = { ...deps, prisma: deps.prisma };
+    const d = { ...deps, prisma: deps.prisma, dns: deps.dns ?? createResolver(config.dnsServers) };
     app.use('/api/auth', createAuthRouter(d));
     app.use('/api/organizations', createOrgRouter(d));
     app.use('/api/users', createUsersRouter(d));

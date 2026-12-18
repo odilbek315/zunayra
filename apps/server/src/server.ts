@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createLogger } from './logger.js';
 import { MailcowClient } from './mailcow/client.js';
+import { createResolver } from './modules/dns/resolver.js';
 import { MailcowService } from './mailcow/service.js';
 
 const config = loadConfig(process.env);
@@ -11,7 +12,7 @@ const logger = createLogger(config.logLevel);
 const mailcow = new MailcowService(new MailcowClient({ ...config.mailcow, logger }));
 
 // Later tasks build the remaining real deps (prisma, dns) here.
-const deps = { config, mailcow } as Parameters<typeof createApp>[0];
+const deps = { config, mailcow, dns: createResolver(config.dnsServers) } as Parameters<typeof createApp>[0];
 const app = createApp(deps);
 
 const server = app.listen(config.port, () => {
