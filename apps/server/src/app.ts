@@ -4,10 +4,11 @@ import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import type { Logger } from 'pino';
 import type { PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config.js';
 import { AppError, STATUS_BY_CODE } from './lib/errors.js';
-import { createLogger } from './logger.js';
+import { createLogger, resSerializer } from './logger.js';
 import type { MailcowService } from './mailcow/service.js';
 import { createAliasesRouter } from './modules/aliases/aliases.routes.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
@@ -32,6 +33,8 @@ export interface AppDeps {
   dns?: DnsResolver;
   tlsProbe?: TlsProbe;
   now?: () => Date;
+  /** Defaults to a pino logger at config.logLevel on stdout. */
+  logger?: Logger;
   rateLimits?: { globalEnabled?: boolean; loginMax?: number };
 }
 
@@ -71,10 +74,10 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 export function createApp(deps: AppDeps): express.Express {
   const { config } = deps;
   const app = express();
-  const logger = createLogger(config.logLevel);
+  const logger = deps.logger ?? createLogger(config.logLevel);
 
   app.set('trust proxy', 1);
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger, serializers: { res: resSerializer } }));
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
