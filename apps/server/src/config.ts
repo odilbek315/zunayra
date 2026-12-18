@@ -14,6 +14,9 @@ export interface AppConfig {
   serverIpv4?: string;
   dnsServers?: string[];
   webmailUrl: string;
+  backupDir: string;
+  pgDumpPath: string;
+  mailcowBackupStatusFile?: string;
   logLevel: string;
   /** Express `trust proxy`: false (default), a hop count, or 'loopback'. */
   trustProxy: false | number | 'loopback';
@@ -43,6 +46,9 @@ const schema = z
     SERVER_IPV4: z.string().min(1).optional(),
     DNS_SERVERS: z.string().optional().transform((v) => (v ? list(v) : undefined)),
     WEBMAIL_URL: z.string().url().optional(),
+    BACKUP_DIR: z.string().min(1).default('./backups'),
+    PG_DUMP_PATH: z.string().min(1).default('pg_dump'),
+    MAILCOW_BACKUP_STATUS_FILE: z.string().min(1).optional(),
     LOG_LEVEL: z.string().default('info'),
     TRUST_PROXY: z
       .string()
@@ -84,6 +90,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     ...(e.SERVER_IPV4 ? { serverIpv4: e.SERVER_IPV4 } : {}),
     ...(e.DNS_SERVERS ? { dnsServers: e.DNS_SERVERS } : {}),
     webmailUrl: e.WEBMAIL_URL ?? `https://${e.MAIL_HOSTNAME}/SOGo`,
+    backupDir: e.BACKUP_DIR,
+    pgDumpPath: e.PG_DUMP_PATH,
+    ...(e.MAILCOW_BACKUP_STATUS_FILE ? { mailcowBackupStatusFile: e.MAILCOW_BACKUP_STATUS_FILE } : {}),
     logLevel: e.LOG_LEVEL,
     trustProxy: e.TRUST_PROXY,
   };

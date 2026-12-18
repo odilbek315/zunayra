@@ -12,6 +12,8 @@ import { createLogger, resSerializer } from './logger.js';
 import type { MailcowService } from './mailcow/service.js';
 import { createAliasesRouter } from './modules/aliases/aliases.routes.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
+import { createBackupsRouter } from './modules/backups/backups.routes.js';
+import type { BackupRunner } from './modules/backups/backups.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createResolver, type DnsResolver } from './modules/dns/resolver.js';
 import { createDlRouter } from './modules/distribution-lists/dl.routes.js';
@@ -32,6 +34,7 @@ export interface AppDeps {
   mailcow?: MailcowService;
   dns?: DnsResolver;
   tlsProbe?: TlsProbe;
+  backupRunner?: BackupRunner;
   now?: () => Date;
   /** Defaults to a pino logger at config.logLevel on stdout. */
   logger?: Logger;
@@ -118,6 +121,7 @@ export function createApp(deps: AppDeps): express.Express {
     app.use('/api/distribution-lists', createDlRouter(d));
     app.use('/api/monitoring', createMonitoringRouter(d));
     app.use('/api/statistics', createStatisticsRouter(d));
+    app.use('/api/backups', createBackupsRouter(d));
     app.use('/api/security', createSecurityRouter(d));
     const { settings, webmail } = createSettingsRouters(d);
     app.use('/api/settings', settings);
