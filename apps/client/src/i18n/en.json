@@ -1,0 +1,26 @@
+{
+  "app": { "name": "Zunayra" },
+  "nav": {
+    "dashboard": "Dashboard", "organizations": "Organizations", "users": "Users", "domains": "Domains",
+    "mailboxes": "Mailboxes", "aliases": "Aliases", "lists": "Distribution lists", "monitoring": "Monitoring",
+    "statistics": "Statistics", "security": "Security", "audit": "Audit logs", "backups": "Backups", "settings": "Settings"
+  },
+  "auth": {
+    "signIn": "Sign in", "signInTitle": "Sign in to Zunayra", "email": "Email", "password": "Password",
+    "name": "Your name", "organization": "Organization name", "register": "Create account",
+    "registerTitle": "Set up Zunayra", "registerHint": "Creates the first administrator. Only available before any user exists.",
+    "noAccount": "First time here?", "haveAccount": "Back to sign in", "logout": "Log out"
+  },
+  "common": {
+    "loading": "Loading…", "empty": "Nothing here yet.", "error": "Something went wrong.", "retry": "Retry",
+    "search": "Search…", "previous": "Previous", "next": "Next", "cancel": "Cancel", "delete": "Delete",
+    "comingSoon": "Coming soon", "comingSoonText": "This section is not built yet.",
+    "pageOf": "Page {{page}} of {{pages}} ({{total}} total)", "toggleTheme": "Toggle theme", "menu": "Menu"
+  },
+  "confirm": {
+    "title": "Delete {{name}}?",
+    "warning": "This permanently deletes the data and cannot be undone.",
+    "typeName": "Type {{name}} to confirm"
+  },
+  "dashboard": { "welcome": "Welcome, {{name}}" }
+}
