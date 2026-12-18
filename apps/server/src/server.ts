@@ -2,12 +2,16 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createLogger } from './logger.js';
+import { MailcowClient } from './mailcow/client.js';
+import { MailcowService } from './mailcow/service.js';
 
 const config = loadConfig(process.env);
 const logger = createLogger(config.logLevel);
 
-// Later tasks build real deps (prisma, mailcow, dns) here.
-const deps = { config } as Parameters<typeof createApp>[0];
+const mailcow = new MailcowService(new MailcowClient({ ...config.mailcow, logger }));
+
+// Later tasks build the remaining real deps (prisma, dns) here.
+const deps = { config, mailcow } as Parameters<typeof createApp>[0];
 const app = createApp(deps);
 
 const server = app.listen(config.port, () => {

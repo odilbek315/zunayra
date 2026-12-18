@@ -8,6 +8,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { AppConfig } from './config.js';
 import { AppError, STATUS_BY_CODE } from './lib/errors.js';
 import { createLogger } from './logger.js';
+import type { MailcowService } from './mailcow/service.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createOrgRouter } from './modules/organizations/org.routes.js';
@@ -17,7 +18,7 @@ export interface AppDeps {
   config: AppConfig;
   // Tightened by later tasks (MailcowService, DnsResolver).
   prisma?: PrismaClient;
-  mailcow?: unknown;
+  mailcow?: MailcowService;
   dns?: unknown;
   tlsProbe?: unknown;
   now?: () => Date;
